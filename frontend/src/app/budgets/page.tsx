@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiFetch, getBudgetsStatus, type BudgetStatus } from "@/lib/api";
-import { formatMoney } from "@/lib/currency";
+import { formatMoney, useCurrency, CURRENCIES } from "@/lib/currency";
 
 const MONTHS = [
   "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -29,6 +29,7 @@ function getCurrentMonth() {
 
 export default function BudgetsPage() {
   const router = useRouter();
+  const { currency, setCurrency } = useCurrency();
 
   const [month, setMonth] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -221,7 +222,13 @@ export default function BudgetsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-400">
+              <span>Валюта</span>
+              <select value={currency} onChange={(event) => setCurrency(event.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none transition hover:border-emerald-400 focus:border-emerald-400" aria-label="Выбор валюты">
+                {CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
+              </select>
+            </label>
             <div className="relative">
               <button
                 type="button"
@@ -335,7 +342,7 @@ export default function BudgetsPage() {
                 />
               </label>
               <label className="text-sm text-slate-400">
-                Лимит на месяц (₽)
+                Лимит на месяц ({currency === "RUB" ? "₽" : currency === "EUR" ? "€" : "$"})
                 <input
                   required
                   type="number"
@@ -376,16 +383,16 @@ export default function BudgetsPage() {
             <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
                 <p className="text-sm text-slate-400">Общий лимит</p>
-                <p className="mt-3 text-2xl font-semibold">{formatMoney(totalLimit)}</p>
+                <p className="mt-3 text-2xl font-semibold">{formatMoney(totalLimit, currency)}</p>
               </div>
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
                 <p className="text-sm text-slate-400">Уже потрачено</p>
-                <p className="mt-3 text-2xl font-semibold text-rose-400">{formatMoney(totalSpent)}</p>
+                <p className="mt-3 text-2xl font-semibold text-rose-400">{formatMoney(totalSpent, currency)}</p>
               </div>
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
                 <p className="text-sm text-slate-400">Осталось по лимитам</p>
                 <p className={`mt-3 text-2xl font-semibold ${totalRemaining < 0 ? "text-rose-400" : "text-emerald-400"}`}>
-                  {formatMoney(totalRemaining)}
+                  {formatMoney(totalRemaining, currency)}
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
@@ -460,7 +467,7 @@ export default function BudgetsPage() {
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="font-semibold">{formatMoney(spent)} <span className="font-normal text-slate-500">/ {formatMoney(budgetLimit)}</span></p>
+                            <p className="font-semibold">{formatMoney(spent, currency)} <span className="font-normal text-slate-500">/ {formatMoney(budgetLimit, currency)}</span></p>
                             <p className="mt-1 text-xs text-slate-500">
                               {percent.toFixed(1)}% использовано
                             </p>
@@ -478,13 +485,13 @@ export default function BudgetsPage() {
                           <div>
                             <p className="text-xs text-slate-500">Остаток</p>
                             <p className={`mt-1 font-medium ${budgetLimit - spent < 0 ? "text-rose-400" : "text-slate-200"}`}>
-                              {formatMoney(budgetLimit - spent)}
+                              {formatMoney(budgetLimit - spent, currency)}
                             </p>
                           </div>
                           <div>
                             <p className="text-xs text-slate-500">Прогноз на месяц</p>
                             <p className="mt-1 font-medium text-slate-200">
-                              {status?.forecast == null ? "—" : formatMoney(status.forecast)}
+                              {status?.forecast == null ? "—" : formatMoney(status.forecast, currency)}
                             </p>
                           </div>
                           <div>
@@ -514,7 +521,7 @@ export default function BudgetsPage() {
         )}
 
         <p className="mt-5 text-center text-xs text-slate-600">
-          Данные рассчитаны по операциям выбранного месяца. Все суммы указаны в рублях.
+          Данные рассчитаны по операциям выбранного месяца. Суммы отображаются в выбранной валюте.
         </p>
       </section>
     </main>
