@@ -16,13 +16,21 @@ from app.finance import (
     calculate_balance,
     calculate_category_expenses,
     check_budget,
+    calculate_budget_status,
 )
 from app.database import get_connection
 from app.auth import get_current_user, LoginRequest, login_user
 
+from pydantic import BaseModel, Field
+from fastapi import HTTPException
+from openai import OpenAIError
+
+from app.ai_service import ask_ai
 
 app = FastAPI(title="AI CFO API")
 
+class AIChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
 
 def get_transactions(current_user: dict):
     """Получает транзакции только текущего пользователя."""
@@ -264,6 +272,91 @@ def monthly_report(
         balance=total_income - total_expenses,
         expenses_by_category=expenses_by_category,
     )
+
+
+@app.get("/budgets/status")
+def get_budgets_status(
+    month: date = Query(..., description="Любая дата нужного месяца"),
+    current_user: dict = Depends(get_current_user),
+):
+    """Показывает исполнение бюджетов и прогноз расходов."""
+    month_start = normalize_month(month)
+    month_end = next_month(month_start)
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT category, monthly_limit
+                FROM public.budgets
+                WHERE month = %s
+                ORDER BY category
+            """, (month_start,))
+
+            budgets = [
+                {
+                    "category": row[0],
+                    "monthly_limit": row[1],
+                }
+                for row in cur.fetchall()
+            ]
+
+            cur.execute("""
+                SELECT type, amount, category, description, transaction_date
+                FROM public.transactions
+                WHERE transaction_date >= %s
+                  AND transaction_date < %s
+                ORDER BY transaction_date, created_at
+            """, (month_start, month_end))
+
+            rows = cur.fetchall()
+
+    transactions = [
+        Transaction(
+            type=row[0],
+            amount=row[1],
+            category=row[2],
+            description=row[3] or "",
+            transaction_date=row[4],
+        )
+        for row in rows
+    ]
+
+    return calculate_budget_status(
+        transactions=transactions,
+        budgets=budgets,
+        month=month_start,
+    )
+
+# -------------------------
+# AI CHAT
+# -------------------------
+
+@app.post("/ai/chat")
+def ai_chat(
+    request: AIChatRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Отправляет сообщение AI-помощнику."""
+
+    try:
+        answer = ask_ai(
+            question=request.message,
+            system_prompt=(
+                "Ты — AI CFO, персональный финансовый помощник. "
+                "Отвечай на русском языке, ясно и по существу. "
+                "Не утверждай, что видишь финансовые данные пользователя: "
+                "пока они тебе не передаются. "
+                "Не выдумывай цифры и факты."
+            ),
+        )
+
+        return {"answer": answer}
+
+    except (OpenAIError, RuntimeError):
+        raise HTTPException(
+            status_code=502,
+            detail="AI-сервис временно недоступен. Попробуйте позже.",
+        )
 
 
 # -------------------------

@@ -4,14 +4,22 @@ from datetime import date
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, get_current_user
 from app.models import Transaction
 
+
+test_user = {
+    "sub": "54a19b05-b882-4001-8734-e0496f1c492a",
+    "email": "test@example.com",
+    "role": "authenticated",
+}
+
+
+app.dependency_overrides[get_current_user] = lambda: test_user
 
 client = TestClient(app)
 
 
-# Тестовые данные в правильном формате Pydantic
 test_transactions = [
     Transaction(
         amount=Decimal("3000.00"),
@@ -30,7 +38,7 @@ test_transactions = [
 ]
 
 
-def mock_get_transactions():
+def mock_get_transactions(current_user):
     return test_transactions
 
 
@@ -83,6 +91,6 @@ def test_budget_check(monkeypatch):
 
     data = response.json()
 
-    assert data["spent"] == 500
-    assert data["remaining"] == 100
+    assert Decimal(str(data["spent"])) == Decimal("500")
+    assert Decimal(str(data["remaining"])) == Decimal("100")
     assert data["exceeded"] is False
