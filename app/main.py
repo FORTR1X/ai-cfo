@@ -8,6 +8,8 @@ from app.finance import (
     check_budget
 )
 from app.database import get_connection
+from app.auth import get_current_user, LoginRequest, login_user
+from fastapi import Depends
 
 app = FastAPI(title="AI CFO API")
 
@@ -100,3 +102,18 @@ def budget_check(budget: Budget):
     transactions = get_transactions()
 
     return check_budget(transactions, budget)
+
+@app.get("/auth/me")
+def get_me(current_user: dict = Depends(get_current_user)):
+    return {
+        "id": current_user["sub"],
+        "email": current_user.get("email"),
+        "role": current_user.get("role"),
+    }
+
+@app.post("/auth/login")
+def auth_login(credentials: LoginRequest):
+    return login_user(
+        email=credentials.email,
+        password=credentials.password,
+    )
