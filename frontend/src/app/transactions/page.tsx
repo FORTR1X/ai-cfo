@@ -458,7 +458,7 @@ export default function TransactionsPage() {
                   </div>
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
                     <p className={`whitespace-nowrap font-semibold ${transaction.type === "income" ? "text-emerald-400" : "text-rose-400"}`}>
-                      {transaction.type === "income" ? "+" : "−"}{formatMoney(transaction.amount)}
+                      {transaction.type === "income" ? "+" : "−"}{formatMoney(transaction.amount, currency)}
                     </p>
                     <div className="flex gap-2">
                       <button onClick={() => openEditForm(transaction)} className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-700">Изменить</button>
