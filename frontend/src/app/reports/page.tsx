@@ -28,6 +28,7 @@ export default function ReportsPage() {
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     setMonth(monthStart());
@@ -54,7 +55,7 @@ export default function ReportsPage() {
     }
     load();
     return () => { cancelled = true; };
-  }, [month, router]);
+  }, [month, router, refreshKey]);
 
   function logout() {
     sessionStorage.removeItem("ai_cfo_access_token");
@@ -101,7 +102,7 @@ export default function ReportsPage() {
           </div>
         </header>
 
-        {error && <div role="alert" className="mb-6 rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300">{error}<button onClick={() => setMonth((v) => v)} className="ml-3 underline">Повторить</button></div>}
+        {error && <div role="alert" className="mb-6 rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300">{error}<button onClick={() => setRefreshKey((value) => value + 1)} className="ml-3 underline">Повторить</button></div>}
         {loading ? <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-slate-400">Формируем отчёт...</div> : report ? <>
           <section className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5"><p className="text-sm text-slate-400">Баланс за месяц</p><p className={`mt-3 text-2xl font-semibold ${Number(report.balance) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{formatMoney(report.balance, currency)}</p><p className="mt-2 text-xs text-slate-500">Доходы минус расходы</p></div>
