@@ -1,0 +1,128 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { apiFetch } from "@/lib/api";
+import { useCurrency, CURRENCIES } from "@/lib/currency";
+
+type Message = { role: "user" | "assistant"; content: string; id: number };
+
+const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+function currentMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+}
+function shiftMonth(value: string, offset: number) {
+  const [year, month] = value.split("-").map(Number);
+  const d = new Date(year, month - 1 + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+export default function AIAdvisorPage() {
+  const router = useRouter();
+  const { currency, setCurrency } = useCurrency();
+  const [month, setMonth] = useState("");
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setMonth(currentMonth());
+    if (!sessionStorage.getItem("ai_cfo_access_token")) router.replace("/login");
+  }, [router]);
+
+  const [year, monthNumber] = month ? month.split("-").map(Number) : [0, 1];
+  const monthLabel = month ? `${MONTHS[monthNumber - 1]} ${year}` : "Загрузка...";
+
+  function logout() {
+    sessionStorage.removeItem("ai_cfo_access_token");
+    router.replace("/login");
+  }
+
+  async function sendMessage(text = input) {
+    const question = text.trim();
+    if (!question || loading || !month) return;
+    const userMessage: Message = { role: "user", content: question, id: Date.now() };
+    setMessages((items) => [...items, userMessage]);
+    setInput("");
+    setError("");
+    setLoading(true);
+    try {
+      const result = await apiFetch<{ month: string; answer: string }>("/ai/financial-review", {
+        method: "POST",
+        body: JSON.stringify({
+          month,
+          message: `Отображаемая валюта интерфейса: ${currency}. Суммы в базе не конвертируются. ${question}`,
+        }),
+      });
+      setMessages((items) => [...items, { role: "assistant", content: result.answer, id: Date.now() + 1 }]);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Не удалось получить ответ AI.";
+      if (message === "AUTH_REQUIRED") router.replace("/login");
+      else setError(message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void sendMessage();
+  }
+
+  const suggestions = [
+    "Проанализируй мои расходы и найди основные статьи трат.",
+    "Где я могу сократить расходы без сильного влияния на качество жизни?",
+    "Оцени мои бюджеты и укажи, какие категории требуют внимания.",
+    "Дай краткий финансовый итог месяца и три практических рекомендации.",
+  ];
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-white md:flex">
+      <aside className="w-full border-b border-slate-800 p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+        <div className="mb-10 text-2xl font-bold tracking-tight">AI <span className="text-emerald-400">CFO</span></div>
+        <nav className="space-y-2 text-sm">
+          {[
+            { label: "Обзор", href: "/" },
+            { label: "Операции", href: "/transactions" },
+            { label: "Бюджеты", href: "/budgets" },
+            { label: "Отчёты", href: "/reports" },
+            { label: "AI-советник", href: "/ai", active: true },
+          ].map((item) => <Link key={item.href} href={item.href} className={`block rounded-xl px-4 py-3 transition ${item.active ? "bg-emerald-400/10 text-emerald-400" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>{item.label}</Link>)}
+        </nav>
+        <div className="mt-12 rounded-2xl border border-slate-800 p-4"><p className="text-sm text-slate-400">AI CFO</p><p className="mt-2 text-sm">Ваш персональный финансовый помощник.</p></div>
+        <button type="button" onClick={logout} className="mt-6 w-full rounded-xl border border-slate-800 px-4 py-3 text-left text-sm text-slate-400 hover:bg-slate-900">Выйти из аккаунта</button>
+      </aside>
+
+      <section className="flex min-w-0 flex-1 flex-col p-6 md:p-10">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div><p className="text-sm text-slate-400">Персональный финансовый анализ</p><h1 className="mt-1 text-3xl font-bold">AI-советник</h1><p className="mt-2 text-sm text-slate-500">Задавайте вопросы о доходах, расходах и бюджетах.</p></div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-400"><span>Валюта</span><select value={currency} onChange={(e) => setCurrency(e.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-white">{CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 p-1"><button type="button" disabled={!month || loading} onClick={() => setMonth((v) => shiftMonth(v, -1))} className="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-800 disabled:opacity-40">←</button><span className="min-w-32 text-center text-sm font-medium capitalize">{monthLabel}</span><button type="button" disabled={!month || loading} onClick={() => setMonth((v) => shiftMonth(v, 1))} className="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-800 disabled:opacity-40">→</button></div>
+          </div>
+        </header>
+
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-900/70 bg-emerald-950/20 p-4 text-sm leading-6 text-slate-300">
+          <span className="text-lg text-emerald-400">✦</span>
+          <p>Советник анализирует реальные операции и бюджеты за выбранный месяц. Он не видит данные других месяцев и не заменяет профессиональную финансовую консультацию.</p>
+        </div>
+
+        <div className="flex min-h-[420px] flex-1 flex-col rounded-2xl border border-slate-800 bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4"><div><h2 className="font-semibold">Диалог с AI CFO</h2><p className="mt-1 text-xs text-slate-500">Контекст: {monthLabel}</p></div><button type="button" onClick={() => { setMessages([]); setError(""); }} disabled={loading || messages.length === 0} className="text-xs text-slate-400 hover:text-white disabled:opacity-40">Очистить диалог</button></div>
+          <div className="flex-1 space-y-4 p-5">
+            {messages.length === 0 ? <div className="mx-auto max-w-2xl py-8 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-400/10 text-2xl text-emerald-400">✦</div><h3 className="mt-4 text-lg font-semibold">Чем могу помочь с финансами?</h3><p className="mt-2 text-sm text-slate-500">Выберите вопрос или напишите свой. Я использую финансовые данные за {monthLabel.toLowerCase()}.</p><div className="mt-6 grid gap-2 sm:grid-cols-2">{suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => void sendMessage(suggestion)} disabled={loading || !month} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-left text-sm text-slate-300 transition hover:border-emerald-500/50 hover:bg-slate-800 disabled:opacity-50">{suggestion}</button>)}</div></div> : messages.map((message) => <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-7 md:max-w-[80%] ${message.role === "user" ? "bg-indigo-500/15 text-indigo-100" : "border border-slate-800 bg-slate-950/70 text-slate-200"}`}><p className="mb-1 text-xs font-semibold text-slate-500">{message.role === "user" ? "Вы" : "AI CFO"}</p>{message.content}</div></div>)}
+            {loading && <div className="flex justify-start"><div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm text-slate-400">AI анализирует данные и готовит ответ...</div></div>}
+            {error && <div role="alert" className="rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300">{error}<button type="button" onClick={() => void sendMessage(messages[messages.length - 1]?.content ?? "")} className="ml-3 underline">Повторить</button></div>}
+          </div>
+          <form onSubmit={handleSubmit} className="border-t border-slate-800 p-4">
+            <div className="flex items-end gap-3"><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder="Например: почему в этом месяце расходы выросли?" disabled={loading || !month} className="min-h-12 flex-1 resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-emerald-400 disabled:opacity-50" /><button type="submit" disabled={loading || !input.trim() || !month} className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">Отправить</button></div>
+            <p className="mt-2 text-xs text-slate-600">Не отправляйте пароли, банковские реквизиты и другие секретные данные.</p>
+          </form>
+        </div>
+      </section>
+    </main>
+  );
+}
