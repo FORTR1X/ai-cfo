@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { getMonthlyReport, type MonthlyReport } from "@/lib/api";
+import { formatMoney, useCurrency, CURRENCIES } from "@/lib/currency";
+
+const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+
+function monthStart(offset = 0) {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+function shiftMonth(value: string, offset: number) {
+  const [year, month] = value.split("-").map(Number);
+  const d = new Date(year, month - 1 + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+export default function ReportsPage() {
+  const router = useRouter();
+  const { currency, setCurrency } = useCurrency();
+  const [month, setMonth] = useState("");
+  const [report, setReport] = useState<MonthlyReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setMonth(monthStart());
+    if (!sessionStorage.getItem("ai_cfo_access_token")) router.replace("/login");
+  }, [router]);
+
+  useEffect(() => {
+    if (!month || !sessionStorage.getItem("ai_cfo_access_token")) return;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await getMonthlyReport(month);
+        if (!cancelled) setReport(data);
+      } catch (err) {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : "Не удалось загрузить отчёт.";
+        if (message === "AUTH_REQUIRED") router.replace("/login");
+        else setError(message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [month, router]);
+
+  function logout() {
+    sessionStorage.removeItem("ai_cfo_access_token");
+    router.replace("/login");
+  }
+
+  const [year, monthNumber] = month ? month.split("-").map(Number) : [0, 1];
+  const monthLabel = month ? `${MONTHS[monthNumber - 1]} ${year}` : "Загрузка...";
+  const totalExpenses = Number(report?.total_expenses ?? 0);
+  const categories = report?.expenses_by_category ?? [];
+  const maxCategory = Math.max(1, ...categories.map((item) => Number(item.amount)));
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-white md:flex">
+      <aside className="w-full border-b border-slate-800 p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+        <div className="mb-10 text-2xl font-bold tracking-tight">AI <span className="text-emerald-400">CFO</span></div>
+        <nav className="space-y-2 text-sm">
+          {[
+            { label: "Обзор", href: "/" },
+            { label: "Операции", href: "/transactions" },
+            { label: "Бюджеты", href: "/budgets" },
+            { label: "Отчёты", href: "/reports", active: true },
+            { label: "AI-советник", href: "/ai" },
+          ].map((item) => <Link key={item.href} href={item.href} className={`block rounded-xl px-4 py-3 transition ${item.active ? "bg-emerald-400/10 text-emerald-400" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>{item.label}</Link>)}
+        </nav>
+        <div className="mt-12 rounded-2xl border border-slate-800 p-4"><p className="text-sm text-slate-400">AI CFO</p><p className="mt-2 text-sm">Ваш персональный финансовый помощник.</p></div>
+        <button type="button" onClick={logout} className="mt-6 w-full rounded-xl border border-slate-800 px-4 py-3 text-left text-sm text-slate-400 hover:bg-slate-900">Выйти из аккаунта</button>
+      </aside>
+
+      <section className="min-w-0 flex-1 p-6 md:p-10">
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm text-slate-400">Аналитика личных финансов</p>
+            <h1 className="mt-1 text-3xl font-bold">Отчёты</h1>
+            <p className="mt-2 text-sm text-slate-500">Доходы, расходы и структура трат за выбранный месяц.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-400"><span>Валюта</span><select value={currency} onChange={(e) => setCurrency(e.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-white">{CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 p-1">
+              <button type="button" onClick={() => setMonth((v) => shiftMonth(v, -1))} disabled={!month} className="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-800">←</button>
+              <span className="min-w-32 text-center text-sm font-medium capitalize">{monthLabel}</span>
+              <button type="button" onClick={() => setMonth((v) => shiftMonth(v, 1))} disabled={!month} className="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-800">→</button>
+            </div>
+          </div>
+        </header>
+
+        {error && <div role="alert" className="mb-6 rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300">{error}<button onClick={() => setMonth((v) => v)} className="ml-3 underline">Повторить</button></div>}
+        {loading ? <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-slate-400">Формируем отчёт...</div> : report ? <>
+          <section className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5"><p className="text-sm text-slate-400">Баланс за месяц</p><p className={`mt-3 text-2xl font-semibold ${Number(report.balance) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{formatMoney(report.balance, currency)}</p><p className="mt-2 text-xs text-slate-500">Доходы минус расходы</p></div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5"><p className="text-sm text-slate-400">Всего доходов</p><p className="mt-3 text-2xl font-semibold text-emerald-400">{formatMoney(report.total_income, currency)}</p><p className="mt-2 text-xs text-slate-500">{monthLabel}</p></div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5"><p className="text-sm text-slate-400">Всего расходов</p><p className="mt-3 text-2xl font-semibold text-rose-400">{formatMoney(report.total_expenses, currency)}</p><p className="mt-2 text-xs text-slate-500">{monthLabel}</p></div>
+          </section>
+
+          <section className="mt-6 grid gap-6 xl:grid-cols-5">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 xl:col-span-3">
+              <div className="mb-6 flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Расходы по категориям</h2><p className="mt-1 text-sm text-slate-500">Распределение трат за месяц</p></div><span className="text-sm text-slate-400">{categories.length} катег.</span></div>
+              {categories.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">За этот месяц расходов пока нет.</p> : <div className="space-y-5">
+                {categories.map((item) => {
+                  const amount = Number(item.amount);
+                  const percent = totalExpenses > 0 ? amount / totalExpenses * 100 : 0;
+                  return <div key={item.category}>
+                    <div className="mb-2 flex items-center justify-between gap-3 text-sm"><span className="font-medium text-slate-200">{item.category}</span><span className="whitespace-nowrap text-slate-400">{formatMoney(amount, currency)} <span className="text-slate-600">({percent.toFixed(1)}%)</span></span></div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.min(amount / maxCategory * 100, 100)}%` }} /></div>
+                  </div>;
+                })}
+              </div>}
+            </div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 xl:col-span-2">
+              <h2 className="text-lg font-semibold">Итоги месяца</h2>
+              <div className="mt-6 space-y-5">
+                <div><div className="mb-2 flex justify-between text-sm"><span className="text-slate-400">Доходы</span><span className="text-emerald-400">{formatMoney(report.total_income, currency)}</span></div><div className="h-2 rounded-full bg-slate-800"><div className="h-2 rounded-full bg-emerald-400" style={{width: `${Number(report.total_income) + totalExpenses > 0 ? Number(report.total_income) / (Number(report.total_income) + totalExpenses) * 100 : 0}%`}} /></div></div>
+                <div><div className="mb-2 flex justify-between text-sm"><span className="text-slate-400">Расходы</span><span className="text-rose-400">{formatMoney(report.total_expenses, currency)}</span></div><div className="h-2 rounded-full bg-slate-800"><div className="h-2 rounded-full bg-rose-400" style={{width: `${Number(report.total_income) + totalExpenses > 0 ? totalExpenses / (Number(report.total_income) + totalExpenses) * 100 : 0}%`}} /></div></div>
+                <div className="border-t border-slate-800 pt-4"><p className="text-sm text-slate-400">Баланс месяца</p><p className="mt-2 text-2xl font-semibold">{formatMoney(report.balance, currency)}</p></div>
+              </div>
+              <p className="mt-6 text-xs leading-5 text-slate-500">Отчёт учитывает только операции, зарегистрированные в выбранном месяце. Валюта меняет отображаемый символ и формат, но не пересчитывает суммы.</p>
+            </div>
+          </section>
+        </> : <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">Нет данных для отображения.</div>}
+      </section>
+    </main>
+  );
+}
