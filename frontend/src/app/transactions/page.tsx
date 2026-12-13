@@ -11,7 +11,7 @@ import {
   Transaction,
   TransactionInput,
 } from "@/lib/api";
-import { formatMoney } from "@/lib/currency";
+import { formatMoney, useCurrency, CURRENCIES } from "@/lib/currency";
 
 const MONTHS = [
   "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -190,6 +190,7 @@ function DatePicker({
 
 export default function TransactionsPage() {
   const router = useRouter();
+  const { currency, setCurrency } = useCurrency();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [month, setMonth] = useState("");
   const [filterType, setFilterType] = useState("");
@@ -291,7 +292,7 @@ export default function TransactionsPage() {
 
   const handleDelete = async (transaction: Transaction) => {
     const confirmed = window.confirm(
-      `Удалить операцию «${transaction.category}» на ${formatMoney(transaction.amount)}?`
+      `Удалить операцию «${transaction.category}» на ${formatMoney(transaction.amount, currency)}?`
     );
     if (!confirmed) return;
     setError("");
@@ -340,19 +341,27 @@ export default function TransactionsPage() {
             <h1 className="text-3xl font-semibold tracking-tight">Операции</h1>
             <p className="mt-2 text-sm text-slate-400">Управление доходами и расходами</p>
           </div>
-          <button onClick={openNewForm} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-400">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-400">
+              <span>Валюта</span>
+              <select value={currency} onChange={(event) => setCurrency(event.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none transition hover:border-emerald-400 focus:border-emerald-400" aria-label="Выбор валюты">
+                {CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
+              </select>
+            </label>
+            <button onClick={openNewForm} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-400">
             + Добавить операцию
-          </button>
+            </button>
+          </div>
         </header>
 
         <section className="mb-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <p className="text-sm text-slate-400">Доходы за период</p>
-            <p className="mt-2 text-2xl font-semibold text-emerald-400">{formatMoney(totalIncome)}</p>
+            <p className="mt-2 text-2xl font-semibold text-emerald-400">{formatMoney(totalIncome, currency)}</p>
           </div>
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <p className="text-sm text-slate-400">Расходы за период</p>
-            <p className="mt-2 text-2xl font-semibold text-rose-400">{formatMoney(totalExpenses)}</p>
+            <p className="mt-2 text-2xl font-semibold text-rose-400">{formatMoney(totalExpenses, currency)}</p>
           </div>
         </section>
 
@@ -390,7 +399,7 @@ export default function TransactionsPage() {
               </label>
 
               <label className="text-sm text-slate-400">
-                Сумма (₽)
+                Сумма ({currency === "RUB" ? "₽" : currency === "EUR" ? "€" : "$"})
                 <input type="number" min="0.01" step="0.01" required value={form.amount || ""} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white" placeholder="Например, 45.50" />
               </label>
 
@@ -463,7 +472,7 @@ export default function TransactionsPage() {
         </section>
 
         <p className="mt-5 text-center text-xs text-slate-500">
-          Показаны операции за выбранный месяц. Все суммы указаны в рублях.
+          Показаны операции за выбранный месяц. Суммы отображаются в выбранной валюте.
         </p>
       </div>
     </main>
