@@ -330,9 +330,51 @@ export default function TransactionsPage() {
     setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`);
   };
 
+  function logout() {
+    sessionStorage.removeItem("ai_cfo_access_token");
+    router.replace("/login");
+  }
+
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-7xl px-5 py-8 md:px-8">
+    <main className="min-h-screen bg-slate-950 text-white md:flex">
+      <aside className="w-full border-b border-slate-800 p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+        <div className="mb-10 text-2xl font-bold tracking-tight">
+          AI <span className="text-emerald-400">CFO</span>
+        </div>
+        <nav className="space-y-2 text-sm">
+          {[
+            { label: "Обзор", href: "/" },
+            { label: "Операции", href: "/transactions", active: true },
+            { label: "Бюджеты", href: "/budgets" },
+            { label: "Отчёты", href: "/reports" },
+            { label: "AI-советник", href: "/ai" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`block rounded-xl px-4 py-3 transition ${
+                item.active
+                  ? "bg-emerald-400/10 text-emerald-400"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-white"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-12 rounded-2xl border border-slate-800 p-4">
+          <p className="text-sm text-slate-400">AI CFO</p>
+          <p className="mt-2 text-sm">Ваш персональный финансовый помощник.</p>
+        </div>
+        <button
+          type="button"
+          onClick={logout}
+          className="mt-6 w-full rounded-xl border border-slate-800 px-4 py-3 text-left text-sm text-slate-400 hover:bg-slate-900"
+        >
+          Выйти из аккаунта
+        </button>
+      </aside>
+      <div className="mx-auto w-full max-w-7xl flex-1 px-5 py-8 md:px-8">
         <header className="mb-9 flex flex-wrap items-center justify-between gap-4">
           <div>
             <Link href="/" className="mb-3 inline-block text-sm text-slate-400 transition hover:text-white">
