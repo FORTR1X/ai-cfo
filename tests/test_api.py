@@ -94,3 +94,23 @@ def test_budget_check(monkeypatch):
     assert Decimal(str(data["spent"])) == Decimal("500")
     assert Decimal(str(data["remaining"])) == Decimal("100")
     assert data["exceeded"] is False
+
+
+def test_ai_financial_review_requires_auth():
+    """Проверяет, что финансовый анализ недоступен без JWT."""
+
+    app.dependency_overrides.pop(get_current_user, None)
+
+    try:
+        response = client.post(
+            "/ai/financial-review",
+            json={
+                "month": "2026-12-01",
+                "message": "Проанализируй мои финансы."
+            }
+        )
+
+        assert response.status_code == 401
+
+    finally:
+        app.dependency_overrides[get_current_user] = lambda: test_user

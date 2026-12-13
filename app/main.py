@@ -1,8 +1,11 @@
 
+import json
 from datetime import date
 from decimal import Decimal
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, Query, HTTPException
+from pydantic import BaseModel, Field
+from openai import OpenAIError
 
 from app.models import (
     Transaction,
@@ -20,17 +23,29 @@ from app.finance import (
 )
 from app.database import get_connection
 from app.auth import get_current_user, LoginRequest, login_user
-
-from pydantic import BaseModel, Field
-from fastapi import HTTPException
-from openai import OpenAIError
-
 from app.ai_service import ask_ai
+from app.ai_context import get_financial_context
+
 
 app = FastAPI(title="AI CFO API")
 
+
+# -------------------------
+# REQUEST MODELS
+# -------------------------
+
 class AIChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+
+
+class AIFinancialReviewRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    month: date
+
+
+# -------------------------
+# HELPERS
+# -------------------------
 
 def get_transactions(current_user: dict):
     """Получает транзакции только текущего пользователя."""
@@ -67,6 +82,10 @@ def next_month(value: date) -> date:
 
     return date(value.year, value.month + 1, 1)
 
+
+# -------------------------
+# HOME
+# -------------------------
 
 @app.get("/")
 def home():
@@ -327,6 +346,7 @@ def get_budgets_status(
         month=month_start,
     )
 
+
 # -------------------------
 # AI CHAT
 # -------------------------
@@ -351,6 +371,83 @@ def ai_chat(
         )
 
         return {"answer": answer}
+
+    except (OpenAIError, RuntimeError):
+        raise HTTPException(
+            status_code=502,
+            detail="AI-сервис временно недоступен. Попробуйте позже.",
+        )
+
+
+# -------------------------
+# AI FINANCIAL REVIEW
+# -------------------------
+
+@app.post("/ai/financial-review")
+def ai_financial_review(
+    request: AIFinancialReviewRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Анализирует финансовые данные текущего пользователя за выбранный месяц."""
+
+    try:
+        financial_context = get_financial_context(
+            current_user=current_user,
+            month=request.month,
+        )
+
+        context_json = json.dumps(
+            financial_context,
+            ensure_ascii=False,
+        )
+
+        answer = ask_ai(
+            question=(
+                "Финансовые данные пользователя в формате JSON:\n"
+                f"{context_json}\n\n"
+                "Вопрос пользователя:\n"
+                f"{request.message}"
+            ),
+
+            system_prompt=(
+                "Ты — AI CFO, персональный финансовый директор пользователя. "
+                "Отвечай на русском языке, ясно, профессионально и по существу. "
+
+                "Используй только предоставленные финансовые данные. "
+                "Не придумывай суммы, операции, бюджеты и факты. "
+
+                "Строго разделяй подтверждённые факты и предположения. "
+                "Не называй разницу между доходами и расходами накоплениями, "
+                "сбережениями или остатком на счетах. "
+                "Не утверждай, что пользователь откладывает деньги, "
+                "если таких данных нет. "
+
+                "Не рассчитывай прогноз превышения бюджета, "
+                "если необходимые данные для прогноза явно не предоставлены. "
+                "Не утверждай, что бюджет будет превышен в конкретный день "
+                "без подтверждённого расчёта. "
+
+                "Не считай категории с названиями test, demo и подобными "
+                "ошибочными или тестовыми автоматически. "
+                "Не предлагай удалять финансовые операции. "
+                "При сомнениях рекомендуй пользователю проверить категорию. "
+
+                "Сохраняй исходные названия категорий. "
+                "Не меняй их смысл и не объединяй разные категории. "
+
+                "Учитывай, что анализируется только указанный месяц. "
+                "Поле balance означает разницу доходов и расходов за месяц, "
+                "а не полный остаток денег или состояние капитала. "
+
+                "Если информации недостаточно, прямо сообщай об этом. "
+                "Давай конкретные рекомендации, которые следуют из данных. "
+            ),
+        )
+
+        return {
+            "month": financial_context["month"],
+            "answer": answer,
+        }
 
     except (OpenAIError, RuntimeError):
         raise HTTPException(

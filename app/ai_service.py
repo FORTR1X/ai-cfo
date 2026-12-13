@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 from openai import OpenAI
 
-load_dotenv()
+load_dotenv(override=True)
 
 
 def get_ai_client() -> OpenAI:
@@ -12,7 +12,7 @@ def get_ai_client() -> OpenAI:
 
     api_key = os.getenv("RUSAPIX_API_KEY")
     base_url = os.getenv("RUSAPIX_BASE_URL")
-    
+
     if not api_key or not base_url:
         raise RuntimeError(
             "Не настроены RUSAPIX_API_KEY или RUSAPIX_BASE_URL в .env"
@@ -27,7 +27,7 @@ def get_ai_client() -> OpenAI:
 
 
 def ask_ai(question: str, system_prompt: str | None = None) -> str:
-    """Отправляет запрос AI-модели и возвращает текст ответа."""
+    """Отправляет запрос выбранной AI-модели и возвращает ответ."""
 
     model = os.getenv("RUSAPIX_MODEL")
 
@@ -49,11 +49,22 @@ def ask_ai(question: str, system_prompt: str | None = None) -> str:
 
     client = get_ai_client()
 
+    print(f"\n--- AI MODEL ---\nModel: {model}\n----------------")
+
     response = client.chat.completions.create(
         model=model,
         messages=messages,
-        max_tokens=1000,
+        max_tokens=1800,
     )
+
+    if response.usage:
+        print(
+            "\n--- AI TOKEN USAGE ---",
+            f"\nInput tokens: {response.usage.prompt_tokens}",
+            f"\nOutput tokens: {response.usage.completion_tokens}",
+            f"\nTotal tokens: {response.usage.total_tokens}",
+            "\n----------------------",
+        )
 
     answer = response.choices[0].message.content
 
