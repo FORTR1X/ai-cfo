@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -10,6 +9,11 @@ import {
   type MonthlyReport,
   type BudgetStatus,
 } from "@/lib/api";
+import {
+  formatMoney,
+  useCurrency,
+  CURRENCIES,
+} from "@/lib/currency";
 
 const MONTHS = [
   "Январь",
@@ -26,14 +30,6 @@ const MONTHS = [
   "Декабрь",
 ];
 
-function money(value: number | string | null | undefined) {
-  return new Intl.NumberFormat("ru-RU", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 2,
-  }).format(Number(value ?? 0));
-}
-
 function getCurrentMonth() {
   const now = new Date();
   return {
@@ -48,6 +44,7 @@ function monthToDate(year: number, month: number) {
 
 export default function Home() {
   const router = useRouter();
+  const { currency, setCurrency } = useCurrency();
 
   const [month, setMonth] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -155,10 +152,8 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-white md:flex">
-
       {/* Боковое меню */}
       <aside className="w-full border-b border-slate-800 p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
-
         <div className="mb-10 text-2xl font-bold tracking-tight">
           AI <span className="text-emerald-400">CFO</span>
         </div>
@@ -203,102 +198,108 @@ export default function Home() {
 
       {/* Основная область */}
       <section className="min-w-0 flex-1 p-6 md:p-10">
-
         <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
-
           <div>
-            <p className="text-sm text-slate-400">
-              Финансовая панель
-            </p>
+            <p className="text-sm text-slate-400">Финансовая панель</p>
             <h1 className="mt-1 text-3xl font-bold">
               Обзор финансов
             </h1>
           </div>
 
-          {/* Выбор месяца */}
-          <div className="relative">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Выбор валюты */}
+            <label className="flex items-center gap-2 text-sm text-slate-400">
+              <span>Валюта</span>
+              <select
+                value={currency}
+                onChange={(event) =>
+                  setCurrency(event.target.value as "RUB" | "EUR" | "USD")
+                }
+                className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white outline-none transition hover:border-emerald-400 focus:border-emerald-400"
+                aria-label="Выбор валюты"
+              >
+                {CURRENCIES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <button
-              type="button"
-              onClick={() => setCalendarOpen((open) => !open)}
-              aria-expanded={calendarOpen}
-              className="flex min-w-48 items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-emerald-400"
-            >
-              <span>{monthLabel}</span>
-              <span className="text-emerald-400">▾</span>
-            </button>
+            {/* Выбор месяца */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setCalendarOpen((open) => !open)}
+                aria-expanded={calendarOpen}
+                className="flex min-w-48 items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-emerald-400"
+              >
+                <span>{monthLabel}</span>
+                <span className="text-emerald-400">▾</span>
+              </button>
 
-            {calendarOpen && (
-              <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+              {calendarOpen && (
+                <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+                  <div className="mb-5 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarYear((year) => year - 1)
+                      }
+                      className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+                      aria-label="Предыдущий год"
+                    >
+                      ‹
+                    </button>
 
-                <div className="mb-5 flex items-center justify-between">
+                    <span className="font-semibold">{calendarYear}</span>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarYear((year) => year + 1)
+                      }
+                      className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+                      aria-label="Следующий год"
+                    >
+                      ›
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {MONTHS.map((name, index) => {
+                      const active =
+                        selectedYear === calendarYear &&
+                        selectedMonth === index;
+
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          onClick={() => selectMonth(index)}
+                          className={`rounded-lg px-2 py-3 text-xs transition ${
+                            active
+                              ? "bg-emerald-400 font-semibold text-slate-950"
+                              : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
+                          }`}
+                        >
+                          {name}
+                        </button>
+                      );
+                    })}
+                  </div>
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setCalendarYear((year) => year - 1)
-                    }
-                    className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
-                    aria-label="Предыдущий год"
+                    onClick={() => setCalendarOpen(false)}
+                    className="mt-4 w-full rounded-lg border border-slate-700 py-2 text-xs text-slate-400 hover:bg-slate-800"
                   >
-                    ‹
+                    Закрыть
                   </button>
-
-                  <span className="font-semibold">
-                    {calendarYear}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCalendarYear((year) => year + 1)
-                    }
-                    className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
-                    aria-label="Следующий год"
-                  >
-                    ›
-                  </button>
-
                 </div>
-
-                <div className="grid grid-cols-3 gap-2">
-
-                  {MONTHS.map((name, index) => {
-                    const active =
-                      selectedYear === calendarYear &&
-                      selectedMonth === index;
-
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => selectMonth(index)}
-                        className={`rounded-lg px-2 py-3 text-xs transition ${
-                          active
-                            ? "bg-emerald-400 font-semibold text-slate-950"
-                            : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
-                        }`}
-                      >
-                        {name}
-                      </button>
-                    );
-                  })}
-
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setCalendarOpen(false)}
-                  className="mt-4 w-full rounded-lg border border-slate-700 py-2 text-xs text-slate-400 hover:bg-slate-800"
-                >
-                  Закрыть
-                </button>
-
-              </div>
-            )}
-
+              )}
+            </div>
           </div>
-
         </header>
 
         {/* Ошибка загрузки */}
@@ -308,7 +309,6 @@ export default function Home() {
             className="mb-6 rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300"
           >
             {error}
-
             <button
               type="button"
               onClick={() => setRefreshKey((value) => value + 1)}
@@ -329,58 +329,43 @@ export default function Home() {
         {/* Финансовая панель */}
         {!loading && report && (
           <>
-
             <div className="grid gap-5 md:grid-cols-3">
-
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
                 <p className="text-sm text-slate-400">
                   Баланс за месяц
                 </p>
-
                 <p className="mt-4 text-3xl font-bold">
-                  {money(report.balance)}
+                  {formatMoney(report.balance, currency)}
                 </p>
-
                 <p className="mt-3 text-sm text-slate-500">
                   Доходы минус расходы
                 </p>
               </div>
 
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-                <p className="text-sm text-slate-400">
-                  Доходы
-                </p>
-
+                <p className="text-sm text-slate-400">Доходы</p>
                 <p className="mt-4 text-3xl font-bold text-emerald-400">
-                  {money(report.total_income)}
+                  {formatMoney(report.total_income, currency)}
                 </p>
-
                 <p className="mt-3 text-sm text-slate-500">
                   За {monthLabel}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-                <p className="text-sm text-slate-400">
-                  Расходы
-                </p>
-
+                <p className="text-sm text-slate-400">Расходы</p>
                 <p className="mt-4 text-3xl font-bold text-rose-400">
-                  {money(report.total_expenses)}
+                  {formatMoney(report.total_expenses, currency)}
                 </p>
-
                 <p className="mt-3 text-sm text-slate-500">
                   За {monthLabel}
                 </p>
               </div>
-
             </div>
 
             <div className="mt-6 grid gap-6 xl:grid-cols-2">
-
               {/* Расходы по категориям */}
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-
                 <h2 className="mb-6 text-lg font-semibold">
                   Расходы по категориям
                 </h2>
@@ -391,10 +376,8 @@ export default function Home() {
                   </p>
                 ) : (
                   <div className="space-y-6">
-
                     {report.expenses_by_category.map((item) => {
                       const total = Number(report.total_expenses);
-
                       const percent =
                         total > 0
                           ? (Number(item.amount) / total) * 100
@@ -402,14 +385,12 @@ export default function Home() {
 
                       return (
                         <div key={item.category}>
-
                           <div className="mb-2 flex justify-between gap-3 text-sm">
                             <span className="text-slate-300">
                               {item.category}
                             </span>
-
                             <span className="text-slate-400">
-                              {money(item.amount)}
+                              {formatMoney(item.amount, currency)}
                             </span>
                           </div>
 
@@ -421,19 +402,15 @@ export default function Home() {
                               }}
                             />
                           </div>
-
                         </div>
                       );
                     })}
-
                   </div>
                 )}
-
               </div>
 
               {/* Бюджеты */}
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-
                 <h2 className="mb-6 text-lg font-semibold">
                   Мои бюджеты
                 </h2>
@@ -444,7 +421,6 @@ export default function Home() {
                   </p>
                 ) : (
                   <div className="space-y-6">
-
                     {budgets.map((item) => {
                       const percent = Math.max(
                         0,
@@ -460,14 +436,13 @@ export default function Home() {
 
                       return (
                         <div key={item.category}>
-
                           <div className="mb-2 flex justify-between gap-3 text-sm">
                             <span className="text-slate-300">
                               {item.category}
                             </span>
-
                             <span className="text-slate-400">
-                              {money(item.spent)} / {money(item.limit)}
+                              {formatMoney(item.spent, currency)} /{" "}
+                              {formatMoney(item.limit, currency)}
                             </span>
                           </div>
 
@@ -483,32 +458,24 @@ export default function Home() {
                           <p className="mt-2 text-xs text-slate-500">
                             Использовано: {percent.toFixed(1)}%
                           </p>
-
                         </div>
                       );
                     })}
-
                   </div>
                 )}
-
               </div>
-
             </div>
 
             {/* Рекомендация */}
             <div className="mt-6 rounded-2xl border border-emerald-900 bg-emerald-950/30 p-6">
-
               <h2 className="mb-3 font-semibold text-emerald-400">
                 ✦ Рекомендация по бюджетам
               </h2>
-
               <p className="text-sm leading-6 text-slate-300">
                 {recommendation ||
                   "По текущим данным нет бюджетов, требующих особого внимания."}
               </p>
-
             </div>
-
           </>
         )}
 
@@ -517,7 +484,6 @@ export default function Home() {
             Не удалось получить месячный отчёт.
           </div>
         )}
-
       </section>
     </main>
   );

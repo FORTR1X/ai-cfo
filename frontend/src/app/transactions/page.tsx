@@ -1,11 +1,9 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  apiFetch,
   getTransactions,
   createTransaction,
   updateTransaction,
@@ -13,33 +11,187 @@ import {
   Transaction,
   TransactionInput,
 } from "@/lib/api";
+import { formatMoney } from "@/lib/currency";
 
-const money = (value: number | string) =>
-  new Intl.NumberFormat("ru-RU", {
-    style: "currency",
-    currency: "EUR",
-  }).format(Number(value));
+const MONTHS = [
+  "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+  "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+];
+const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
+
+const dateString = (year: number, month: number, day: number) =>
+  `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
 const today = () => {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return dateString(d.getFullYear(), d.getMonth(), d.getDate());
 };
 
-const currentMonth = () => today().slice(0, 7) + "-01";
-
-const emptyForm = (): TransactionInput => ({
+const emptyForm = (transactionDate = ""): TransactionInput => ({
   type: "expense",
   amount: 0,
   category: "",
   description: "",
-  transaction_date: today(),
+  transaction_date: transactionDate,
 });
+
+function DatePicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const initial = value ? new Date(`${value}T00:00:00`) : null;
+  const [calendarYear, setCalendarYear] = useState(initial?.getFullYear() ?? 2026);
+  const [calendarMonth, setCalendarMonth] = useState(initial?.getMonth() ?? 0);
+  const [todayKey, setTodayKey] = useState("");
+
+  useEffect(() => {
+    setTodayKey(today());
+  }, []);
+
+  useEffect(() => {
+    if (!open || !value) return;
+    const selected = new Date(`${value}T00:00:00`);
+    setCalendarYear(selected.getFullYear());
+    setCalendarMonth(selected.getMonth());
+  }, [open, value]);
+
+  const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+  const offset = (firstDay + 6) % 7;
+  const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+  const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const selectedDate = value
+    ? new Date(`${value}T00:00:00`)
+    : null;
+
+  const displayValue = value
+    ? new Date(`${value}T00:00:00`).toLocaleDateString("ru-RU", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "Выбрать дату";
+
+  return (
+    <div className="relative mt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between rounded-lg border border-slate-700 bg-slate-950 p-3 text-left text-white transition hover:border-emerald-400"
+      >
+        <span>{displayValue}</span>
+        <span className="text-emerald-400">▾</span>
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full z-50 mt-2 w-full min-w-[290px] rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:w-[320px]">
+          <div className="mb-4 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                const d = new Date(calendarYear, calendarMonth - 1, 1);
+                setCalendarYear(d.getFullYear());
+                setCalendarMonth(d.getMonth());
+              }}
+              aria-label="Предыдущий месяц"
+              className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+            >
+              ‹
+            </button>
+            <span className="font-semibold capitalize">
+              {MONTHS[calendarMonth]} {calendarYear}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const d = new Date(calendarYear, calendarMonth + 1, 1);
+                setCalendarYear(d.getFullYear());
+                setCalendarMonth(d.getMonth());
+              }}
+              aria-label="Следующий месяц"
+              className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+            >
+              ›
+            </button>
+          </div>
+
+          <div className="mb-2 grid grid-cols-7 gap-1">
+            {WEEKDAYS.map((day) => (
+              <div key={day} className="py-2 text-center text-xs text-slate-500">
+                {day}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1">
+            {cells.map((day, index) => {
+              if (day === null) {
+                return <div key={`empty-${index}`} className="h-9" />;
+              }
+              const selected =
+                selectedDate?.getFullYear() === calendarYear &&
+                selectedDate?.getMonth() === calendarMonth &&
+                selectedDate?.getDate() === day;
+              const isToday = todayKey === dateString(calendarYear, calendarMonth, day);
+
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => {
+                    onChange(dateString(calendarYear, calendarMonth, day));
+                    setOpen(false);
+                  }}
+                  className={`h-9 rounded-lg text-sm transition ${
+                    selected
+                      ? "bg-emerald-400 font-semibold text-slate-950"
+                      : isToday
+                        ? "border border-emerald-500/60 text-emerald-300 hover:bg-slate-800"
+                        : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                  }`}
+                >
+                  {day}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                onChange(today());
+                setOpen(false);
+              }}
+              className="text-xs text-emerald-400 hover:text-emerald-300"
+            >
+              Сегодня
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="text-xs text-slate-400 hover:text-white"
+            >
+              Закрыть
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function TransactionsPage() {
   const router = useRouter();
-
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [month, setMonth] = useState(currentMonth());
+  const [month, setMonth] = useState("");
   const [filterType, setFilterType] = useState("");
   const [form, setForm] = useState<TransactionInput>(emptyForm());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -51,24 +203,18 @@ export default function TransactionsPage() {
   const loadTransactions = useCallback(async () => {
     setLoading(true);
     setError("");
-
     try {
       const data = await getTransactions(
         month,
-        filterType
-          ? (filterType as "income" | "expense")
-          : undefined
+        filterType ? (filterType as "income" | "expense") : undefined
       );
       setTransactions(data);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Не удалось загрузить операции.";
-
+      const message = err instanceof Error ? err.message : "Не удалось загрузить операции.";
       if (message === "AUTH_REQUIRED") {
         router.replace("/login");
         return;
       }
-
       setError(message);
     } finally {
       setLoading(false);
@@ -76,19 +222,23 @@ export default function TransactionsPage() {
   }, [month, filterType, router]);
 
   useEffect(() => {
-    const token = sessionStorage.getItem("ai_cfo_access_token");
+    const initialDate = today();
+    setMonth(`${initialDate.slice(0, 7)}-01`);
+    setForm(emptyForm(initialDate));
 
-    if (!token) {
+    if (!sessionStorage.getItem("ai_cfo_access_token")) {
       router.replace("/login");
-      return;
     }
+  }, [router]);
 
+  useEffect(() => {
+    if (!month || !sessionStorage.getItem("ai_cfo_access_token")) return;
     loadTransactions();
-  }, [loadTransactions, router]);
+  }, [month, loadTransactions]);
 
   const openNewForm = () => {
     setEditingId(null);
-    setForm(emptyForm());
+    setForm(emptyForm(today()));
     setShowForm(true);
     setError("");
   };
@@ -108,41 +258,31 @@ export default function TransactionsPage() {
 
   const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
-    if (!form.category.trim() || form.amount <= 0) {
-      setError("Укажи категорию и сумму больше нуля.");
+    if (!form.category.trim() || form.amount <= 0 || !form.transaction_date) {
+      setError("Укажи категорию, дату и сумму больше нуля.");
       return;
     }
-
     setSaving(true);
     setError("");
-
     try {
       const payload: TransactionInput = {
         ...form,
         category: form.category.trim(),
         description: form.description.trim(),
       };
-
-      if (editingId) {
-        await updateTransaction(editingId, payload);
-      } else {
-        await createTransaction(payload);
-      }
+      if (editingId) await updateTransaction(editingId, payload);
+      else await createTransaction(payload);
 
       setShowForm(false);
       setEditingId(null);
-      setForm(emptyForm());
+      setForm(emptyForm(today()));
       await loadTransactions();
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Не удалось сохранить операцию.";
-
+      const message = err instanceof Error ? err.message : "Не удалось сохранить операцию.";
       if (message === "AUTH_REQUIRED") {
         router.replace("/login");
         return;
       }
-
       setError(message);
     } finally {
       setSaving(false);
@@ -151,25 +291,19 @@ export default function TransactionsPage() {
 
   const handleDelete = async (transaction: Transaction) => {
     const confirmed = window.confirm(
-      `Удалить операцию «${transaction.category}» на ${money(transaction.amount)}?`
+      `Удалить операцию «${transaction.category}» на ${formatMoney(transaction.amount)}?`
     );
-
     if (!confirmed) return;
-
     setError("");
-
     try {
       await deleteTransaction(transaction.id);
       await loadTransactions();
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Не удалось удалить операцию.";
-
+      const message = err instanceof Error ? err.message : "Не удалось удалить операцию.";
       if (message === "AUTH_REQUIRED") {
         router.replace("/login");
         return;
       }
-
       setError(message);
     }
   };
@@ -177,7 +311,6 @@ export default function TransactionsPage() {
   const totalIncome = transactions
     .filter((t) => t.type === "income")
     .reduce((sum, t) => sum + Number(t.amount), 0);
-
   const totalExpenses = transactions
     .filter((t) => t.type === "expense")
     .reduce((sum, t) => sum + Number(t.amount), 0);
@@ -185,10 +318,7 @@ export default function TransactionsPage() {
   const monthLabel = new Date(
     Number(month.slice(0, 4)),
     Number(month.slice(5, 7)) - 1
-  ).toLocaleDateString("ru-RU", {
-    month: "long",
-    year: "numeric",
-  });
+  ).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
 
   const changeMonth = (direction: number) => {
     const d = new Date(
@@ -196,10 +326,7 @@ export default function TransactionsPage() {
       Number(month.slice(5, 7)) - 1 + direction,
       1
     );
-
-    setMonth(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`
-    );
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`);
   };
 
   return (
@@ -207,24 +334,13 @@ export default function TransactionsPage() {
       <div className="mx-auto max-w-7xl px-5 py-8 md:px-8">
         <header className="mb-9 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link
-              href="/"
-              className="mb-3 inline-block text-sm text-slate-400 transition hover:text-white"
-            >
+            <Link href="/" className="mb-3 inline-block text-sm text-slate-400 transition hover:text-white">
               ← Вернуться к обзору
             </Link>
-            <h1 className="text-3xl font-semibold tracking-tight">
-              Операции
-            </h1>
-            <p className="mt-2 text-sm text-slate-400">
-              Управление доходами и расходами
-            </p>
+            <h1 className="text-3xl font-semibold tracking-tight">Операции</h1>
+            <p className="mt-2 text-sm text-slate-400">Управление доходами и расходами</p>
           </div>
-
-          <button
-            onClick={openNewForm}
-            className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-400"
-          >
+          <button onClick={openNewForm} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-400">
             + Добавить операцию
           </button>
         </header>
@@ -232,47 +348,21 @@ export default function TransactionsPage() {
         <section className="mb-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <p className="text-sm text-slate-400">Доходы за период</p>
-            <p className="mt-2 text-2xl font-semibold text-emerald-400">
-              {money(totalIncome)}
-            </p>
+            <p className="mt-2 text-2xl font-semibold text-emerald-400">{formatMoney(totalIncome)}</p>
           </div>
-
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <p className="text-sm text-slate-400">Расходы за период</p>
-            <p className="mt-2 text-2xl font-semibold text-rose-400">
-              {money(totalExpenses)}
-            </p>
+            <p className="mt-2 text-2xl font-semibold text-rose-400">{formatMoney(totalExpenses)}</p>
           </div>
         </section>
 
         <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => changeMonth(-1)}
-              className="rounded-lg border border-slate-700 px-3 py-2 hover:bg-slate-800"
-              aria-label="Предыдущий месяц"
-            >
-              ←
-            </button>
-
-            <span className="min-w-36 text-center font-medium capitalize">
-              {monthLabel}
-            </span>
-
-            <button
-              onClick={() => changeMonth(1)}
-              className="rounded-lg border border-slate-700 px-3 py-2 hover:bg-slate-800"
-              aria-label="Следующий месяц"
-            >
-              →
-            </button>
+            <button onClick={() => changeMonth(-1)} className="rounded-lg border border-slate-700 px-3 py-2 hover:bg-slate-800" aria-label="Предыдущий месяц">←</button>
+            <span className="min-w-36 text-center font-medium capitalize">{monthLabel}</span>
+            <button onClick={() => changeMonth(1)} className="rounded-lg border border-slate-700 px-3 py-2 hover:bg-slate-800" aria-label="Следующий месяц">→</button>
           </div>
-
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-200 outline-none"
-          >
+          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-200 outline-none">
             <option value="">Все операции</option>
             <option value="income">Только доходы</option>
             <option value="expense">Только расходы</option>
@@ -280,114 +370,53 @@ export default function TransactionsPage() {
         </section>
 
         {error && (
-          <div className="mb-5 rounded-xl border border-rose-800 bg-rose-950/40 p-4 text-sm text-rose-300">
-            {error}
-          </div>
+          <div className="mb-5 rounded-xl border border-rose-800 bg-rose-950/40 p-4 text-sm text-rose-300">{error}</div>
         )}
 
         {showForm && (
           <section className="mb-6 rounded-2xl border border-indigo-500/30 bg-slate-900 p-6">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-xl font-semibold">
-                {editingId ? "Редактировать операцию" : "Новая операция"}
-              </h2>
-              <button
-                onClick={() => setShowForm(false)}
-                className="text-slate-400 hover:text-white"
-                type="button"
-              >
-                ✕
-              </button>
+              <h2 className="text-xl font-semibold">{editingId ? "Редактировать операцию" : "Новая операция"}</h2>
+              <button onClick={() => setShowForm(false)} className="text-slate-400 hover:text-white" type="button">✕</button>
             </div>
 
             <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm text-slate-400">
                 Тип операции
-                <select
-                  value={form.type}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      type: e.target.value as "income" | "expense",
-                    })
-                  }
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
-                >
+                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as "income" | "expense" })} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white">
                   <option value="expense">Расход</option>
                   <option value="income">Доход</option>
                 </select>
               </label>
 
               <label className="text-sm text-slate-400">
-                Сумма (€)
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  value={form.amount || ""}
-                  onChange={(e) =>
-                    setForm({ ...form, amount: Number(e.target.value) })
-                  }
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
-                  placeholder="Например, 45.50"
-                />
+                Сумма (₽)
+                <input type="number" min="0.01" step="0.01" required value={form.amount || ""} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white" placeholder="Например, 45.50" />
               </label>
 
               <label className="text-sm text-slate-400">
                 Категория
-                <input
-                  required
-                  maxLength={100}
-                  value={form.category}
-                  onChange={(e) =>
-                    setForm({ ...form, category: e.target.value })
-                  }
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
-                  placeholder="Например, продукты"
-                />
+                <input required maxLength={100} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white" placeholder="Например, продукты" />
               </label>
 
-              <label className="text-sm text-slate-400">
+              <label className="block text-sm text-slate-400">
                 Дата
-                <input
-                  type="date"
-                  required
+                <DatePicker
                   value={form.transaction_date}
-                  onChange={(e) =>
-                    setForm({ ...form, transaction_date: e.target.value })
-                  }
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
+                  onChange={(value) => setForm({ ...form, transaction_date: value })}
                 />
               </label>
 
               <label className="text-sm text-slate-400 sm:col-span-2">
                 Описание
-                <input
-                  maxLength={500}
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
-                  placeholder="Необязательно"
-                />
+                <input maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white" placeholder="Необязательно" />
               </label>
 
               <div className="flex flex-wrap gap-3 sm:col-span-2">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50"
-                >
+                <button type="submit" disabled={saving} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50">
                   {saving ? "Сохраняю..." : "Сохранить"}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowForm(false)}
-                  className="rounded-xl border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800"
-                >
+                <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800">
                   Отмена
                 </button>
               </div>
@@ -396,82 +425,35 @@ export default function TransactionsPage() {
         )}
 
         <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-          <div className="border-b border-slate-800 px-5 py-4">
-            <h2 className="font-semibold">Список операций</h2>
-          </div>
-
+          <div className="border-b border-slate-800 px-5 py-4"><h2 className="font-semibold">Список операций</h2></div>
           {loading ? (
-            <p className="p-8 text-center text-sm text-slate-400">
-              Загружаю операции...
-            </p>
+            <p className="p-8 text-center text-sm text-slate-400">Загружаю операции...</p>
           ) : transactions.length === 0 ? (
             <div className="p-10 text-center">
               <p className="text-slate-300">Операций за этот период пока нет.</p>
-              <button
-                onClick={openNewForm}
-                className="mt-4 text-sm text-indigo-400 hover:text-indigo-300"
-              >
-                Добавить первую операцию →
-              </button>
+              <button onClick={openNewForm} className="mt-4 text-sm text-indigo-400 hover:text-indigo-300">Добавить первую операцию →</button>
             </div>
           ) : (
             <div className="divide-y divide-slate-800">
               {transactions.map((transaction) => (
-                <article
-                  key={transaction.id}
-                  className="flex flex-col gap-4 px-5 py-4 transition hover:bg-slate-800/40 sm:flex-row sm:items-center sm:justify-between"
-                >
+                <article key={transaction.id} className="flex flex-col gap-4 px-5 py-4 transition hover:bg-slate-800/40 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-4">
-                    <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg ${
-                        transaction.type === "income"
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-rose-500/10 text-rose-400"
-                      }`}
-                    >
+                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg ${transaction.type === "income" ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400"}`}>
                       {transaction.type === "income" ? "↙" : "↗"}
                     </div>
-
                     <div className="min-w-0">
-                      <p className="truncate font-medium">
-                        {transaction.category}
-                      </p>
-                      <p className="mt-1 truncate text-sm text-slate-400">
-                        {transaction.description || "Без описания"}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {new Date(
-                          `${transaction.transaction_date}T00:00:00`
-                        ).toLocaleDateString("ru-RU")}
-                      </p>
+                      <p className="truncate font-medium">{transaction.category}</p>
+                      <p className="mt-1 truncate text-sm text-slate-400">{transaction.description || "Без описания"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{new Date(`${transaction.transaction_date}T00:00:00`).toLocaleDateString("ru-RU")}</p>
                     </div>
                   </div>
-
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <p
-                      className={`whitespace-nowrap font-semibold ${
-                        transaction.type === "income"
-                          ? "text-emerald-400"
-                          : "text-rose-400"
-                      }`}
-                    >
-                      {transaction.type === "income" ? "+" : "−"}
-                      {money(transaction.amount)}
+                    <p className={`whitespace-nowrap font-semibold ${transaction.type === "income" ? "text-emerald-400" : "text-rose-400"}`}>
+                      {transaction.type === "income" ? "+" : "−"}{formatMoney(transaction.amount)}
                     </p>
-
                     <div className="flex gap-2">
-                      <button
-                        onClick={() => openEditForm(transaction)}
-                        className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-700"
-                      >
-                        Изменить
-                      </button>
-                      <button
-                        onClick={() => handleDelete(transaction)}
-                        className="rounded-lg border border-rose-900/70 px-3 py-2 text-xs text-rose-400 hover:bg-rose-950/50"
-                      >
-                        Удалить
-                      </button>
+                      <button onClick={() => openEditForm(transaction)} className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-700">Изменить</button>
+                      <button onClick={() => handleDelete(transaction)} className="rounded-lg border border-rose-900/70 px-3 py-2 text-xs text-rose-400 hover:bg-rose-950/50">Удалить</button>
                     </div>
                   </div>
                 </article>
@@ -481,7 +463,7 @@ export default function TransactionsPage() {
         </section>
 
         <p className="mt-5 text-center text-xs text-slate-500">
-          Показаны операции за выбранный месяц. Все суммы указаны в евро.
+          Показаны операции за выбранный месяц. Все суммы указаны в рублях.
         </p>
       </div>
     </main>
