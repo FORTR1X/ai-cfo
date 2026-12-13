@@ -1,0 +1,524 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  getMonthlyReport,
+  getBudgetsStatus,
+  type MonthlyReport,
+  type BudgetStatus,
+} from "@/lib/api";
+
+const MONTHS = [
+  "Январь",
+  "Февраль",
+  "Март",
+  "Апрель",
+  "Май",
+  "Июнь",
+  "Июль",
+  "Август",
+  "Сентябрь",
+  "Октябрь",
+  "Ноябрь",
+  "Декабрь",
+];
+
+function money(value: number | string | null | undefined) {
+  return new Intl.NumberFormat("ru-RU", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 2,
+  }).format(Number(value ?? 0));
+}
+
+function getCurrentMonth() {
+  const now = new Date();
+  return {
+    year: now.getFullYear(),
+    month: now.getMonth(),
+  };
+}
+
+function monthToDate(year: number, month: number) {
+  return `${year}-${String(month + 1).padStart(2, "0")}-01`;
+}
+
+export default function Home() {
+  const router = useRouter();
+
+  const [month, setMonth] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarYear, setCalendarYear] = useState(2026);
+
+  const [report, setReport] = useState<MonthlyReport | null>(null);
+  const [budgets, setBudgets] = useState<BudgetStatus[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Инициализируем текущий месяц только после загрузки компонента.
+  useEffect(() => {
+    const current = getCurrentMonth();
+
+    setMonth(monthToDate(current.year, current.month));
+    setCalendarYear(current.year);
+  }, []);
+
+  // Проверяем авторизацию.
+  useEffect(() => {
+    if (!sessionStorage.getItem("ai_cfo_access_token")) {
+      router.replace("/login");
+    }
+  }, [router]);
+
+  // Загружаем отчёт и бюджеты.
+  useEffect(() => {
+    if (!month) return;
+
+    if (!sessionStorage.getItem("ai_cfo_access_token")) {
+      router.replace("/login");
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadDashboard() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const [reportData, budgetData] = await Promise.all([
+          getMonthlyReport(month),
+          getBudgetsStatus(month),
+        ]);
+
+        if (cancelled) return;
+
+        setReport(reportData);
+        setBudgets(budgetData);
+      } catch (err) {
+        if (cancelled) return;
+
+        if (
+          err instanceof Error &&
+          err.message === "AUTH_REQUIRED"
+        ) {
+          router.replace("/login");
+          return;
+        }
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Не удалось загрузить финансовые данные."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [month, router, refreshKey]);
+
+  function selectMonth(index: number) {
+    setMonth(monthToDate(calendarYear, index));
+    setCalendarOpen(false);
+  }
+
+  function logout() {
+    sessionStorage.removeItem("ai_cfo_access_token");
+    router.replace("/login");
+  }
+
+  const monthParts = month.split("-");
+  const selectedYear = Number(monthParts[0]);
+  const selectedMonth = Number(monthParts[1]) - 1;
+
+  const monthLabel =
+    month && selectedMonth >= 0 && selectedMonth < 12
+      ? `${MONTHS[selectedMonth]} ${selectedYear}`
+      : "Выбрать месяц";
+
+  const recommendation = budgets.find(
+    (budget) => budget.status !== "normal"
+  )?.recommendation;
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-white md:flex">
+
+      {/* Боковое меню */}
+      <aside className="w-full border-b border-slate-800 p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+
+        <div className="mb-10 text-2xl font-bold tracking-tight">
+          AI <span className="text-emerald-400">CFO</span>
+        </div>
+
+        <nav className="space-y-2 text-sm">
+          {[
+            { label: "Обзор", href: "/", active: true },
+            { label: "Операции", href: "/transactions" },
+            { label: "Бюджеты", href: "/budgets" },
+            { label: "Отчёты", href: "/reports" },
+            { label: "AI-советник", href: "/ai" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`block rounded-xl px-4 py-3 transition ${
+                item.active
+                  ? "bg-emerald-400/10 text-emerald-400"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-white"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="mt-12 rounded-2xl border border-slate-800 p-4">
+          <p className="text-sm text-slate-400">AI CFO</p>
+          <p className="mt-2 text-sm">
+            Ваш персональный финансовый помощник.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={logout}
+          className="mt-6 w-full rounded-xl border border-slate-800 px-4 py-3 text-left text-sm text-slate-400 hover:bg-slate-900"
+        >
+          Выйти из аккаунта
+        </button>
+      </aside>
+
+      {/* Основная область */}
+      <section className="min-w-0 flex-1 p-6 md:p-10">
+
+        <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
+
+          <div>
+            <p className="text-sm text-slate-400">
+              Финансовая панель
+            </p>
+            <h1 className="mt-1 text-3xl font-bold">
+              Обзор финансов
+            </h1>
+          </div>
+
+          {/* Выбор месяца */}
+          <div className="relative">
+
+            <button
+              type="button"
+              onClick={() => setCalendarOpen((open) => !open)}
+              aria-expanded={calendarOpen}
+              className="flex min-w-48 items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-emerald-400"
+            >
+              <span>{monthLabel}</span>
+              <span className="text-emerald-400">▾</span>
+            </button>
+
+            {calendarOpen && (
+              <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+
+                <div className="mb-5 flex items-center justify-between">
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCalendarYear((year) => year - 1)
+                    }
+                    className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+                    aria-label="Предыдущий год"
+                  >
+                    ‹
+                  </button>
+
+                  <span className="font-semibold">
+                    {calendarYear}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCalendarYear((year) => year + 1)
+                    }
+                    className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+                    aria-label="Следующий год"
+                  >
+                    ›
+                  </button>
+
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+
+                  {MONTHS.map((name, index) => {
+                    const active =
+                      selectedYear === calendarYear &&
+                      selectedMonth === index;
+
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => selectMonth(index)}
+                        className={`rounded-lg px-2 py-3 text-xs transition ${
+                          active
+                            ? "bg-emerald-400 font-semibold text-slate-950"
+                            : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
+                        }`}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCalendarOpen(false)}
+                  className="mt-4 w-full rounded-lg border border-slate-700 py-2 text-xs text-slate-400 hover:bg-slate-800"
+                >
+                  Закрыть
+                </button>
+
+              </div>
+            )}
+
+          </div>
+
+        </header>
+
+        {/* Ошибка загрузки */}
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300"
+          >
+            {error}
+
+            <button
+              type="button"
+              onClick={() => setRefreshKey((value) => value + 1)}
+              className="ml-3 underline"
+            >
+              Повторить
+            </button>
+          </div>
+        )}
+
+        {/* Загрузка */}
+        {loading && (
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-slate-400">
+            Загружаем финансовые данные...
+          </div>
+        )}
+
+        {/* Финансовая панель */}
+        {!loading && report && (
+          <>
+
+            <div className="grid gap-5 md:grid-cols-3">
+
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+                <p className="text-sm text-slate-400">
+                  Баланс за месяц
+                </p>
+
+                <p className="mt-4 text-3xl font-bold">
+                  {money(report.balance)}
+                </p>
+
+                <p className="mt-3 text-sm text-slate-500">
+                  Доходы минус расходы
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+                <p className="text-sm text-slate-400">
+                  Доходы
+                </p>
+
+                <p className="mt-4 text-3xl font-bold text-emerald-400">
+                  {money(report.total_income)}
+                </p>
+
+                <p className="mt-3 text-sm text-slate-500">
+                  За {monthLabel}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+                <p className="text-sm text-slate-400">
+                  Расходы
+                </p>
+
+                <p className="mt-4 text-3xl font-bold text-rose-400">
+                  {money(report.total_expenses)}
+                </p>
+
+                <p className="mt-3 text-sm text-slate-500">
+                  За {monthLabel}
+                </p>
+              </div>
+
+            </div>
+
+            <div className="mt-6 grid gap-6 xl:grid-cols-2">
+
+              {/* Расходы по категориям */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+
+                <h2 className="mb-6 text-lg font-semibold">
+                  Расходы по категориям
+                </h2>
+
+                {report.expenses_by_category.length === 0 ? (
+                  <p className="text-sm text-slate-500">
+                    Расходов за этот месяц пока нет.
+                  </p>
+                ) : (
+                  <div className="space-y-6">
+
+                    {report.expenses_by_category.map((item) => {
+                      const total = Number(report.total_expenses);
+
+                      const percent =
+                        total > 0
+                          ? (Number(item.amount) / total) * 100
+                          : 0;
+
+                      return (
+                        <div key={item.category}>
+
+                          <div className="mb-2 flex justify-between gap-3 text-sm">
+                            <span className="text-slate-300">
+                              {item.category}
+                            </span>
+
+                            <span className="text-slate-400">
+                              {money(item.amount)}
+                            </span>
+                          </div>
+
+                          <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-emerald-400"
+                              style={{
+                                width: `${Math.min(percent, 100)}%`,
+                              }}
+                            />
+                          </div>
+
+                        </div>
+                      );
+                    })}
+
+                  </div>
+                )}
+
+              </div>
+
+              {/* Бюджеты */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+
+                <h2 className="mb-6 text-lg font-semibold">
+                  Мои бюджеты
+                </h2>
+
+                {budgets.length === 0 ? (
+                  <p className="text-sm text-slate-500">
+                    На этот месяц бюджеты ещё не созданы.
+                  </p>
+                ) : (
+                  <div className="space-y-6">
+
+                    {budgets.map((item) => {
+                      const percent = Math.max(
+                        0,
+                        Number(item.usage_percent)
+                      );
+
+                      const barColor =
+                        item.status === "exceeded"
+                          ? "bg-rose-400"
+                          : item.status === "warning"
+                            ? "bg-amber-400"
+                            : "bg-emerald-400";
+
+                      return (
+                        <div key={item.category}>
+
+                          <div className="mb-2 flex justify-between gap-3 text-sm">
+                            <span className="text-slate-300">
+                              {item.category}
+                            </span>
+
+                            <span className="text-slate-400">
+                              {money(item.spent)} / {money(item.limit)}
+                            </span>
+                          </div>
+
+                          <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className={`h-full rounded-full ${barColor}`}
+                              style={{
+                                width: `${Math.min(percent, 100)}%`,
+                              }}
+                            />
+                          </div>
+
+                          <p className="mt-2 text-xs text-slate-500">
+                            Использовано: {percent.toFixed(1)}%
+                          </p>
+
+                        </div>
+                      );
+                    })}
+
+                  </div>
+                )}
+
+              </div>
+
+            </div>
+
+            {/* Рекомендация */}
+            <div className="mt-6 rounded-2xl border border-emerald-900 bg-emerald-950/30 p-6">
+
+              <h2 className="mb-3 font-semibold text-emerald-400">
+                ✦ Рекомендация по бюджетам
+              </h2>
+
+              <p className="text-sm leading-6 text-slate-300">
+                {recommendation ||
+                  "По текущим данным нет бюджетов, требующих особого внимания."}
+              </p>
+
+            </div>
+
+          </>
+        )}
+
+        {!loading && !report && !error && (
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">
+            Не удалось получить месячный отчёт.
+          </div>
+        )}
+
+      </section>
+    </main>
+  );
+}

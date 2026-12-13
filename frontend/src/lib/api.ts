@@ -1,0 +1,159 @@
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+export type MonthlyReport = {
+  month: string;
+  total_income: number | string;
+  total_expenses: number | string;
+  balance: number | string;
+  expenses_by_category: {
+    category: string;
+    amount: number | string;
+  }[];
+};
+
+export type BudgetStatus = {
+  category: string;
+  limit: number | string;
+  spent: number | string;
+  remaining: number | string;
+  usage_percent: number;
+  exceeded: boolean;
+  forecast: number | string | null;
+  forecast_exceeded: boolean;
+  status: "normal" | "warning" | "exceeded";
+  days_remaining: number;
+  daily_limit: number | string;
+  forecast_overrun: number | string;
+  recommendation: string;
+};
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  if (!API_URL) {
+    throw new Error("Не задан NEXT_PUBLIC_API_URL.");
+  }
+
+  const token = sessionStorage.getItem("ai_cfo_access_token");
+
+  if (!token) {
+    throw new Error("AUTH_REQUIRED");
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      ...options.headers,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (response.status === 401) {
+    sessionStorage.removeItem("ai_cfo_access_token");
+    throw new Error("AUTH_REQUIRED");
+  }
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Ошибка при обращении к серверу."
+    );
+  }
+
+  return data as T;
+}
+
+export async function getMonthlyReport(
+  month: string
+): Promise<MonthlyReport> {
+  return apiFetch<MonthlyReport>(
+    `/reports/monthly?month=${encodeURIComponent(month)}`
+  );
+}
+
+export async function getBudgetsStatus(
+  month: string
+): Promise<BudgetStatus[]> {
+  return apiFetch<BudgetStatus[]>(
+    `/budgets/status?month=${encodeURIComponent(month)}`
+  );
+}
+
+
+export type Transaction = {
+  id: string;
+  type: "income" | "expense";
+  amount: number | string;
+  category: string;
+  description: string;
+  transaction_date: string;
+};
+
+export type TransactionInput = {
+  type: "income" | "expense";
+  amount: number;
+  category: string;
+  description: string;
+  transaction_date: string;
+};
+
+export async function getTransactions(
+  month?: string,
+  type?: "income" | "expense"
+): Promise<Transaction[]> {
+  const params = new URLSearchParams();
+
+  if (month) params.set("month", month);
+  if (type) params.set("type", type);
+
+  const query = params.toString();
+
+  return apiFetch<Transaction[]>(
+    `/transactions/list${query ? `?${query}` : ""}`
+  );
+}
+
+export async function createTransaction(
+  transaction: TransactionInput
+) {
+  return apiFetch<{
+    status: string;
+    id: string;
+  }>("/transactions", {
+    method: "POST",
+    body: JSON.stringify(transaction),
+  });
+}
+
+export async function updateTransaction(
+  id: string,
+  transaction: TransactionInput
+): Promise<{ status: string; id: string; message: string }> {
+  return apiFetch(`/transactions/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      amount: transaction.amount,
+      type: transaction.type,
+      category: transaction.category,
+      description: transaction.description,
+      transaction_date: transaction.transaction_date,
+    }),
+  });
+}
+
+export async function deleteTransaction(id: string) {
+  return apiFetch<{
+    status: string;
+    id: string;
+    message: string;
+  }>(`/transactions/${id}`, {
+    method: "DELETE",
+  });
+}

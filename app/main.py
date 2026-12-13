@@ -1,9 +1,12 @@
 
 import json
+import os
 from datetime import date
 from decimal import Decimal
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, Query, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from openai import OpenAIError
 
@@ -28,6 +31,26 @@ from app.ai_context import get_financial_context
 
 
 app = FastAPI(title="AI CFO API")
+
+# Frontend origins are comma-separated in the environment.
+# Local development defaults are intentionally limited to localhost.
+FRONTEND_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000",
+    ).split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=FRONTEND_ORIGINS,
+    allow_credentials=False,  # Authentication uses Bearer tokens, not cookies.
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
+)
 
 
 # -------------------------
@@ -95,6 +118,135 @@ def home():
 # -------------------------
 # TRANSACTIONS
 # -------------------------
+
+@app.get("/transactions/list")
+def list_transactions_detailed(
+    month: date | None = Query(default=None),
+    transaction_type: str | None = Query(default=None, alias="type"),
+    current_user: dict = Depends(get_current_user),
+):
+    """Получает операции пользователя с ID и фильтрами."""
+
+    if transaction_type not in (None, "income", "expense"):
+        raise HTTPException(
+            status_code=400,
+            detail="Тип операции должен быть income или expense.",
+        )
+
+    query = """
+        SELECT id, type, amount, category, description, transaction_date
+        FROM public.transactions
+        WHERE 1 = 1
+    """
+    params = []
+
+    if month is not None:
+        month_start = normalize_month(month)
+        month_end = next_month(month_start)
+
+        query += """
+            AND transaction_date >= %s
+            AND transaction_date < %s
+        """
+        params.extend([month_start, month_end])
+
+    if transaction_type is not None:
+        query += " AND type = %s"
+        params.append(transaction_type)
+
+    query += " ORDER BY transaction_date DESC, created_at DESC"
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, params)
+            rows = cur.fetchall()
+
+    return [
+        {
+            "id": str(row[0]),
+            "type": row[1],
+            "amount": row[2],
+            "category": row[3],
+            "description": row[4] or "",
+            "transaction_date": row[5],
+        }
+        for row in rows
+    ]
+
+
+@app.put("/transactions/{transaction_id}")
+def update_transaction(
+    transaction_id: UUID,
+    transaction: Transaction,
+    current_user: dict = Depends(get_current_user),
+):
+    """Обновляет операцию текущего пользователя."""
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE public.transactions
+                SET
+                    type = %s,
+                    amount = %s,
+                    category = %s,
+                    description = %s,
+                    transaction_date = %s
+                WHERE id = %s
+                RETURNING id
+            """, (
+                transaction.type,
+                transaction.amount,
+                transaction.category,
+                transaction.description,
+                transaction.transaction_date,
+                str(transaction_id),
+            ))
+
+            row = cur.fetchone()
+
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Операция не найдена.",
+        )
+
+    return {
+        "status": "success",
+        "id": str(row[0]),
+        "message": "Операция обновлена.",
+    }
+
+
+@app.delete("/transactions/{transaction_id}")
+def delete_transaction(
+    transaction_id: UUID,
+    current_user: dict = Depends(get_current_user),
+):
+    """Удаляет операцию текущего пользователя."""
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                DELETE FROM public.transactions
+                WHERE id = %s
+                RETURNING id
+            """, (str(transaction_id),))
+
+            row = cur.fetchone()
+
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Операция не найдена.",
+        )
+
+    return {
+        "status": "success",
+        "id": str(row[0]),
+        "message": "Операция удалена.",
+    }
+
 
 @app.post("/transactions")
 def add_transaction(
