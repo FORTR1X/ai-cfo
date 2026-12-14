@@ -413,3 +413,10 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - Drawer slides in from the left with a dimmed backdrop; closes via close button, backdrop, Escape, or selecting a destination. Body scrolling is locked while open. Current route is highlighted; logout remains available inside the drawer.
 - Added subtle 180–220ms CSS keyframe animations and reduced-motion support in `frontend/src/app/globals.css`.
 - No backend or database changes. Build and device/browser visual testing have not yet been run.
+
+
+## Tablet navigation and AI advisor emphasis
+- Extended the compact top-bar + burger drawer navigation through tablet widths; the drawer/top bar is shown below Tailwind's `lg` breakpoint (1024px), while the fixed desktop sidebar returns at `lg` and above.
+- Main app pages now switch to the desktop side-by-side layout at `lg`, so tablet widths keep the full content width instead of reserving 16rem for a sidebar. Transaction import also uses the shared responsive navigation.
+- Highlighted AI Advisor as a product feature without making it look selected when inactive: subtle violet treatment, sparkle glyph and small AI tag. When active, it uses a brighter violet/fuchsia gradient, soft glow and restrained sparkle/status-dot animation. Other active sections retain the emerald selected state.
+- Added reduced-motion handling for the AI navigation animations. No backend/database changes. Build and tablet/browser visual tests have not yet been run.
