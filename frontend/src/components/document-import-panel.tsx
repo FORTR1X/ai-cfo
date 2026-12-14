@@ -121,7 +121,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
       setError("Отметь хотя бы одну операцию для сохранения.");
       return;
     }
-    const incomplete = selected.some(
+    const invalidIndex = selected.findIndex(
       (item) =>
         !item.type ||
         !item.amount ||
@@ -132,8 +132,22 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
         item.is_transfer ||
         item.currency !== currency
     );
-    if (incomplete) {
-      setError("Проверь обязательные поля и валюту каждой отмеченной операции.");
+    if (invalidIndex !== -1) {
+      const item = selected[invalidIndex];
+      const reasons = [
+        !item.type ? "не выбран тип" : "",
+        !item.amount || item.amount <= 0 ? "неверная сумма" : "",
+        !item.transaction_date ? "не указана дата" : "",
+        !item.category?.trim() ? "не указана категория" : "",
+        item.status !== "completed" ? "статус не «Завершена»" : "",
+        item.is_transfer ? "это внутренний перевод" : "",
+        item.currency !== currency ? "валюта не совпадает с валютой приложения" : "",
+      ].filter(Boolean);
+      setError(`Операция ${candidates.indexOf(item) + 1} не готова к сохранению: ${reasons.join(", ")}.`);
+      return;
+    }
+    if (!allowDuplicates && selected.some((item) => item.possible_duplicate)) {
+      setError("Среди отмеченных операций есть возможный дубликат. Проверь его и включи подтверждение повторного сохранения ниже, если это действительно отдельная операция.");
       return;
     }
 
@@ -240,7 +254,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
               disabled={saving || selectedCount === 0}
               className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
             >
-              {saving ? "Сохраняю..." : "Подтвердить и сохранить"}
+              {saving ? "Сохраняю..." : "Добавить отмеченные операции"}
             </button>
           </div>
 
@@ -257,7 +271,6 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                       <input
                         type="checkbox"
                         checked={item.included}
-                        disabled={blocked}
                         onChange={(event) => updateCandidate(index, { included: event.target.checked })}
                         className="h-4 w-4 accent-emerald-400"
                       />
