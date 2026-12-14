@@ -405,17 +405,17 @@ export default function TransactionsPage() {
             <h1 className="text-3xl font-semibold tracking-tight">Операции</h1>
             <p className="mt-2 text-sm text-slate-400">Управление доходами и расходами</p>
           </div>
-          <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-            <label className="flex items-center gap-2 text-sm text-slate-400">
+          <div className="ml-auto flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            <label className="flex min-h-11 w-full items-center justify-between gap-2 text-sm text-slate-400 sm:w-auto sm:justify-start">
               <span>Валюта</span>
               <select value={currency} onChange={(event) => setCurrency(event.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none transition hover:border-emerald-400 focus:border-emerald-400" aria-label="Выбор валюты">
                 {CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
               </select>
             </label>
-            <Link href="/transactions/import" className="rounded-xl border border-slate-700 px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-emerald-400 hover:text-white">
+            <Link href="/transactions/import" className="flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-700 px-5 py-3 text-center text-sm font-medium text-slate-200 transition hover:border-emerald-400 hover:text-white sm:w-auto">
               Импорт из файла
             </Link>
-            <button onClick={openNewForm} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-400">
+            <button onClick={openNewForm} className="min-h-12 w-full rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-400 sm:w-auto">
             + Добавить операцию
             </button>
           </div>
@@ -501,7 +501,7 @@ export default function TransactionsPage() {
                         name: "", normalized_name: "", category: form.category.trim() || "Продукты",
                         unit: null, quantity: null, unit_price: null, amount: 0,
                       }])}
-                      className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                      className="min-h-11 w-full rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10 sm:w-auto"
                     >
                       + Добавить товар
                     </button>
@@ -553,11 +553,11 @@ export default function TransactionsPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
-                <button type="submit" disabled={saving} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50">
+              <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:justify-end sm:gap-3">
+                <button type="submit" disabled={saving} className="min-h-12 w-full rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50 sm:w-auto">
                   {saving ? "Сохраняю..." : "Сохранить"}
                 </button>
-                <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800">
+                <button type="button" onClick={() => setShowForm(false)} className="min-h-12 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800 sm:w-auto">
                   Отмена
                 </button>
               </div>
