@@ -453,3 +453,10 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - On short phone screens (for example landscape orientation), picker panels are additionally limited to the viewport height and scroll internally, so the calendar controls remain reachable.
 
 - Updated picker backdrop from heavy dimming to a subtle black 40% overlay. While any month/date picker is open, the page behind it is locked in place (including mobile Safari-style body scrolling); the original scroll position and inline body styles are restored when the picker closes or a date/month is selected. The picker panel itself retains internal scrolling with overscroll containment.
+
+
+### Calendar overlay scroll and navigation fix
+- Replaced the body position-fixed scroll lock in the dashboard, budgets, transaction date picker, and receipt-import date picker. The old technique shifted the document's sticky mobile navigation off-screen when a calendar opened after scrolling.
+- On narrow screens, background wheel/touch scrolling is now prevented at the document level while gestures inside the calendar dialog remain available. The calendar's own overflow-y-auto and overscroll-contain continue to handle long content.
+- Increased the mobile backdrop from 40% to 55% black with a subtle blur so the full-screen modal state is visibly distinct. Desktop anchored popovers remain unchanged and do not lock page scrolling.
+- This is a targeted source change; a browser/device verification has not yet been run.
