@@ -264,6 +264,18 @@ def update_transaction(
 
     with get_connection(current_user) as conn:
         with conn.cursor() as cur:
+            if transaction.items is None:
+                cur.execute("""
+                    SELECT COALESCE(SUM(amount), 0), COUNT(*)
+                    FROM public.transaction_items
+                    WHERE transaction_id = %s
+                """, (str(transaction_id),))
+                existing_items_total, existing_items_count = cur.fetchone()
+                if existing_items_count and transaction.type != "expense":
+                    raise HTTPException(status_code=422, detail="Сначала удали детализацию товаров, чтобы изменить тип операции на доход.")
+                if Decimal(existing_items_total) > transaction.amount:
+                    raise HTTPException(status_code=422, detail="Новая сумма операции меньше суммы уже сохранённых товарных позиций.")
+
             cur.execute("""
                 UPDATE public.transactions
                 SET
