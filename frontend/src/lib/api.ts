@@ -157,3 +157,37 @@ export async function deleteTransaction(id: string) {
     method: "DELETE",
   });
 }
+
+
+export async function apiUpload<T>(
+  path: string,
+  formData: FormData
+): Promise<T> {
+  if (!API_URL) {
+    throw new Error("Не задан NEXT_PUBLIC_API_URL.");
+  }
+
+  const token = sessionStorage.getItem("ai_cfo_access_token");
+  if (!token) {
+    throw new Error("AUTH_REQUIRED");
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (response.status === 401) {
+    sessionStorage.removeItem("ai_cfo_access_token");
+    throw new Error("AUTH_REQUIRED");
+  }
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || "Не удалось обработать файл.");
+  }
+  return data as T;
+}
