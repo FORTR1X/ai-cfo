@@ -37,6 +37,21 @@ type Props = {
 };
 
 const currencySymbols = { RUB: "₽", EUR: "€", USD: "$" };
+const MONTHS = [
+  "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+  "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+];
+const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
+function formatDateLabel(value: string | null) {
+  if (!value) return "Выбрать дату";
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
 export default function DocumentImportPanel({ currency, onImported }: Props) {
   const router = useRouter();
@@ -48,6 +63,9 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
   const [notice, setNotice] = useState("");
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [result, setResult] = useState("");
+  const [activeDatePicker, setActiveDatePicker] = useState<number | null>(null);
+  const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
+  const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
 
   const updateCandidate = (index: number, patch: Partial<ImportCandidate>) => {
     setCandidates((current) =>
@@ -287,15 +305,135 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                         className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white"
                       />
                     </label>
-                    <label className="text-xs text-slate-400">
-                      Дата
-                      <input
-                        type="date"
-                        value={item.transaction_date ?? ""}
-                        onChange={(event) => updateCandidate(index, { transaction_date: event.target.value || null })}
-                        className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white"
-                      />
-                    </label>
+                    <div className="relative text-xs text-slate-400">
+                      <span>Дата</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeDatePicker === index) {
+                            setActiveDatePicker(null);
+                            return;
+                          }
+                          const selected = item.transaction_date?.split("-").map(Number);
+                          const today = new Date();
+                          setCalendarYear(selected?.[0] || today.getFullYear());
+                          setCalendarMonth(selected ? selected[1] - 1 : today.getMonth());
+                          setActiveDatePicker(index);
+                        }}
+                        aria-expanded={activeDatePicker === index}
+                        className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-left text-sm text-white transition hover:border-emerald-400"
+                      >
+                        <span className={item.transaction_date ? "text-white" : "text-slate-500"}>
+                          {formatDateLabel(item.transaction_date)}
+                        </span>
+                        <span className="text-emerald-400">▾</span>
+                      </button>
+
+                      {activeDatePicker === index && (
+                        <div className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-3rem)] rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+                          <div className="mb-4 flex items-center justify-between">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (calendarMonth === 0) {
+                                  setCalendarMonth(11);
+                                  setCalendarYear((year) => year - 1);
+                                } else {
+                                  setCalendarMonth((month) => month - 1);
+                                }
+                              }}
+                              className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+                              aria-label="Предыдущий месяц"
+                            >
+                              ‹
+                            </button>
+                            <span className="text-sm font-semibold text-white">
+                              {MONTHS[calendarMonth]} {calendarYear}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (calendarMonth === 11) {
+                                  setCalendarMonth(0);
+                                  setCalendarYear((year) => year + 1);
+                                } else {
+                                  setCalendarMonth((month) => month + 1);
+                                }
+                              }}
+                              className="rounded-lg px-3 py-2 text-lg text-slate-300 hover:bg-slate-800"
+                              aria-label="Следующий месяц"
+                            >
+                              ›
+                            </button>
+                          </div>
+
+                          <div className="mb-2 grid grid-cols-7 gap-1">
+                            {WEEKDAYS.map((day) => (
+                              <span key={day} className="py-1 text-center text-[11px] text-slate-500">
+                                {day}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-7 gap-1">
+                            {Array.from(
+                              { length: (new Date(calendarYear, calendarMonth, 1).getDay() + 6) % 7 },
+                              (_, day) => <span key={`empty-${day}`} />
+                            )}
+                            {Array.from(
+                              { length: new Date(calendarYear, calendarMonth + 1, 0).getDate() },
+                              (_, day) => {
+                                const date = day + 1;
+                                const value = `${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
+                                const selected = item.transaction_date === value;
+                                const today = new Date();
+                                const isToday =
+                                  today.getFullYear() === calendarYear &&
+                                  today.getMonth() === calendarMonth &&
+                                  today.getDate() === date;
+                                return (
+                                  <button
+                                    key={value}
+                                    type="button"
+                                    onClick={() => {
+                                      updateCandidate(index, { transaction_date: value });
+                                      setActiveDatePicker(null);
+                                    }}
+                                    className={`rounded-lg py-2 text-xs transition ${
+                                      selected
+                                        ? "bg-emerald-400 font-semibold text-slate-950"
+                                        : isToday
+                                          ? "border border-emerald-400/60 text-emerald-300 hover:bg-slate-800"
+                                          : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                                    }`}
+                                  >
+                                    {date}
+                                  </button>
+                                );
+                              }
+                            )}
+                          </div>
+                          <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateCandidate(index, { transaction_date: null });
+                                setActiveDatePicker(null);
+                              }}
+                              className="text-xs text-slate-400 hover:text-white"
+                            >
+                              Очистить
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveDatePicker(null)}
+                              className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
+                            >
+                              Закрыть
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                     <label className="text-xs text-slate-400">
                       Категория
                       <input
