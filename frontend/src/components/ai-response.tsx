@@ -34,14 +34,44 @@ function detectTone(title: string): Tone {
   return "neutral";
 }
 
+function metricTone(value: string, start: number, end: number): "positive" | "warning" | "risk" | "neutral" {
+  const context = value.slice(Math.max(0, start - 90), Math.min(value.length, end + 55)).toLowerCase();
+  if (/внимани|обрат(?:ить|ите) внимание|риск|опасност|критич|превышени|дефицит|проблем|недостаточ|требует проверки/.test(context)) return "warning";
+  const income = /доход|заработ|выручк|поступлен|зарплат|прибыл/.test(context);
+  const expense = /расход|трат|затрат|покупк|платеж|списан|бюджет/.test(context);
+  const increase = /рост|увелич|вырос|больше|выше|повыш|прибав/.test(context);
+  const decrease = /сниж|уменьш|сократ|меньше|ниже|падени|сэконом|экономи/.test(context);
+  if (income && increase) return "positive";
+  if (income && decrease) return "risk";
+  if (expense && decrease) return "positive";
+  if (expense && increase) return "risk";
+  return "neutral";
+}
+
+function renderFinancialMetrics(value: string, keyPrefix: string): ReactNode[] {
+  const metricPattern = /[+−-]?\\s?\\d[\\d\\s\\u00a0]*(?:[.,]\\d+)?\\s?(?:₽|руб(?:\\.|лей|ля)?|евро|€|\\$|USD|EUR|RUB|%|процент(?:а|ов)?)(?![\\p{L}])/giu;
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = metricPattern.exec(value)) !== null) {
+    if (match.index > lastIndex) nodes.push(value.slice(lastIndex, match.index));
+    const tone = metricTone(value, match.index, match.index + match[0].length);
+    const color = tone === "positive" ? "text-emerald-300" : tone === "risk" ? "text-rose-300" : tone === "warning" ? "text-amber-300" : "text-slate-100";
+    nodes.push(<span key={keyPrefix + "-" + match.index} className={"font-semibold " + color}>{match[0]}</span>);
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < value.length) nodes.push(value.slice(lastIndex));
+  return nodes;
+}
+
 function renderInline(value: string): ReactNode[] {
   const pattern = /(\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|\x60[^\x60]+\x60|\*[^*]+\*)/g;
   return value.split(pattern).filter(Boolean).map((part, index) => {
     if (part.startsWith("***") && part.endsWith("***")) {
-      return <strong key={index} className="font-semibold text-white"><em>{part.slice(3, -3)}</em></strong>;
+      return <strong key={index} className="font-semibold text-white"><em>{renderFinancialMetrics(part.slice(3, -3), String(index))}</em></strong>;
     }
     if ((part.startsWith("**") && part.endsWith("**")) || (part.startsWith("__") && part.endsWith("__"))) {
-      return <strong key={index} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
+      return <strong key={index} className="font-semibold text-white">{renderFinancialMetrics(part.slice(2, -2), String(index))}</strong>;
     }
     if (part.startsWith("\x60") && part.endsWith("\x60")) {
       return <code key={index} className="rounded bg-slate-800 px-1.5 py-0.5 text-[0.9em] text-emerald-200">{part.slice(1, -1)}</code>;
