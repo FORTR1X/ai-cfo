@@ -37,16 +37,34 @@ def get_financial_context(current_user: dict, month: date) -> dict:
 
             totals = cur.fetchone()
 
-            # Расходы по категориям
+            # Расходы по категориям с учётом товарных позиций и нераспределённого остатка.
             cur.execute("""
+                WITH category_allocations AS (
+                    SELECT i.category, i.amount
+                    FROM public.transactions t
+                    JOIN public.transaction_items i ON i.transaction_id = t.id
+                    WHERE t.type = 'expense'
+                      AND t.transaction_date >= %s
+                      AND t.transaction_date < %s
+                    UNION ALL
+                    SELECT t.category, t.amount - COALESCE(items.allocated, 0)
+                    FROM public.transactions t
+                    LEFT JOIN (
+                        SELECT transaction_id, SUM(amount) AS allocated
+                        FROM public.transaction_items
+                        WHERE user_id = %s
+                        GROUP BY transaction_id
+                    ) items ON items.transaction_id = t.id
+                    WHERE t.type = 'expense'
+                      AND t.transaction_date >= %s
+                      AND t.transaction_date < %s
+                      AND t.amount > COALESCE(items.allocated, 0)
+                )
                 SELECT category, SUM(amount)
-                FROM public.transactions
-                WHERE type = 'expense'
-                  AND transaction_date >= %s
-                  AND transaction_date < %s
+                FROM category_allocations
                 GROUP BY category
                 ORDER BY SUM(amount) DESC
-            """, (month_start, month_end))
+            """, (month_start, month_end, current_user["sub"], month_start, month_end))
 
             categories = cur.fetchall()
 
