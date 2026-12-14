@@ -218,7 +218,7 @@ def preview_transaction_import(
         "Не включай номера карт, CVV, PIN, пароли и иные секреты. "
         "Если документ является подробным кассовым чеком, извлеки все явно указанные товарные позиции в items. "
         "Для каждой позиции сохрани название из чека, короткое нормализованное название для объединения повторных покупок, "
-        "категорию товара (например Продукты питания, Алкоголь, Табачные изделия, Бытовые товары), "
+        "категорию товара из короткого стабильного набора: Продукты, Алкоголь, Табак, Бытовые товары или Прочее. "
         "количество и цену за единицу, если они явно указаны, и фактически оплаченную сумму позиции. "
         "Не добавляй в items подытоги, оплату, сдачу, налоги или сумму чека как отдельные товары. "
         "Скидки учитывай в фактически оплаченной сумме позиции, если это возможно. "
@@ -287,6 +287,7 @@ def preview_transaction_import(
                         and item.status == "completed"
                         and not item.is_transfer
                         and item_currency == currency
+                        and sum((entry.amount for entry in item.items), Decimal("0")) <= (item.amount or Decimal("0"))
                     ),
                 })
 
@@ -328,6 +329,10 @@ def confirm_transaction_import(
                 status_code=422,
                 detail="Валюта операции не совпадает с валютой приложения. Конвертация не выполняется.",
             )
+        if item.items and item.type != "expense":
+            raise HTTPException(status_code=422, detail="Детализация товарами доступна только для расходов.")
+        if any(not entry.name.strip() or not entry.category.strip() for entry in item.items):
+            raise HTTPException(status_code=422, detail="У каждой товарной позиции должны быть указаны название и категория.")
         allocated = sum((entry.amount for entry in item.items), Decimal("0"))
         if allocated > item.amount:
             raise HTTPException(
