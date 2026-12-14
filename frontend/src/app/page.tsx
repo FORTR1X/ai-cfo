@@ -70,7 +70,8 @@ function formatDashboardDate(value: string) {
   const [year, month, day] = value.slice(0, 10).split("-");
   return year && month && day ? `${day}.${month}.${year}` : value;
 }
-\nfunction getCurrentMonth() {
+
+function getCurrentMonth() {
   const now = new Date();
   return {
     year: now.getFullYear(),
