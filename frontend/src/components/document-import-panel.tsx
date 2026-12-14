@@ -549,7 +549,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                         </div>
                         <button
                           type="button"
-                          onClick={() => updateCandidate(index, { items: [...item.items, { name: "", normalized_name: "", category: item.category || "Продукты", quantity: null, unit_price: null, amount: 0 }] })}
+                          onClick={() => updateCandidate(index, { items: [...item.items, { name: "", normalized_name: "", category: item.category || "Продукты", unit: null, quantity: null, unit_price: null, amount: 0 }] })}
                           className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
                         >
                           + Добавить товар
@@ -558,7 +558,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                       {item.items.length > 0 && (
                         <div className="mt-3 space-y-2">
                           {item.items.map((entry, itemIndex) => (
-                            <div key={itemIndex} className="grid gap-2 rounded-lg border border-slate-800 p-2 sm:grid-cols-5">
+                            <div key={itemIndex} className="grid gap-2 rounded-lg border border-slate-800 p-2 sm:grid-cols-6">
                               <label className="text-xs text-slate-400">
                                 Товар
                                 <input value={entry.name} onChange={(event) => updateCandidateItem(index, itemIndex, { name: event.target.value, normalized_name: event.target.value.trim().toLocaleLowerCase("ru-RU") })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
@@ -570,6 +570,10 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                               <label className="text-xs text-slate-400">
                                 Категория товара
                                 <input value={entry.category} onChange={(event) => updateCandidateItem(index, itemIndex, { category: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
+                              </label>
+                              <label className="text-xs text-slate-400">
+                                Ед. изм.
+                                <input value={entry.unit ?? ""} onChange={(event) => updateCandidateItem(index, itemIndex, { unit: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" placeholder="шт / л / кг" />
                               </label>
                               <label className="text-xs text-slate-400">
                                 Количество
