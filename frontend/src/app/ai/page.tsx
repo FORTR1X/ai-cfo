@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { useCurrency, CURRENCIES } from "@/lib/currency";
 import AiResponse from "@/components/ai-response";
 
-type Message = { role: "user" | "assistant"; content: string; id: number };
+type Message = { role: "user" | "assistant"; content: string; id: string; created_at?: string };
 
 const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 function currentMonth() {
@@ -27,12 +27,39 @@ export default function AIAdvisorPage() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     setMonth(currentMonth());
     if (!sessionStorage.getItem("ai_cfo_access_token")) router.replace("/login");
   }, [router]);
+
+  useEffect(() => {
+    if (!month) return;
+    let active = true;
+    setMessages([]);
+    setError("");
+    setHistoryLoading(true);
+
+    apiFetch<{ messages: Message[] }>(`/ai/financial-review/history?month=${month}`)
+      .then((result) => {
+        if (active) setMessages(result.messages);
+      })
+      .catch((err) => {
+        if (!active) return;
+        const message = err instanceof Error ? err.message : "Не удалось загрузить историю диалога.";
+        if (message === "AUTH_REQUIRED") router.replace("/login");
+        else setError(message);
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [month, router]);
 
   const [year, monthNumber] = month ? month.split("-").map(Number) : [0, 1];
   const monthLabel = month ? `${MONTHS[monthNumber - 1]} ${year}` : "Загрузка...";
@@ -42,29 +69,57 @@ export default function AIAdvisorPage() {
     router.replace("/login");
   }
 
-  async function sendMessage(text = input) {
+  async function sendMessage(text = input, retryMessageId?: string) {
     const question = text.trim();
-    if (!question || loading || !month) return;
-    const userMessage: Message = { role: "user", content: question, id: Date.now() };
-    setMessages((items) => [...items, userMessage]);
+    if (!question || loading || historyLoading || !month) return;
+
+    const existingMessage = retryMessageId
+      ? messages.find((item) => item.id === retryMessageId)
+      : undefined;
+    const userMessage: Message = existingMessage ?? {
+      role: "user",
+      content: question,
+      id: String(Date.now()),
+    };
+
+    if (!retryMessageId) setMessages((items) => [...items, userMessage]);
     setInput("");
     setError("");
     setLoading(true);
     try {
-      const result = await apiFetch<{ month: string; answer: string }>("/ai/financial-review", {
+      const result = await apiFetch<{ month: string; answer: string; messages: Message[] }>("/ai/financial-review", {
         method: "POST",
         body: JSON.stringify({
           month,
-          message: `Отображаемая валюта интерфейса: ${currency}. Суммы в базе не конвертируются. ${question}`,
+          currency,
+          message: question,
         }),
       });
-      setMessages((items) => [...items, { role: "assistant", content: result.answer, id: Date.now() + 1 }]);
+      setMessages((items) => [
+        ...items.filter((item) => item.id !== userMessage.id),
+        ...result.messages,
+      ]);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Не удалось получить ответ AI.";
       if (message === "AUTH_REQUIRED") router.replace("/login");
       else setError(message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function clearDialog() {
+    if (!month || loading || historyLoading || messages.length === 0) return;
+    setError("");
+    try {
+      await apiFetch(`/ai/financial-review/history?month=${month}`, {
+        method: "DELETE",
+      });
+      setMessages([]);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Не удалось очистить историю.";
+      if (message === "AUTH_REQUIRED") router.replace("/login");
+      else setError(message);
     }
   }
 
@@ -112,14 +167,14 @@ export default function AIAdvisorPage() {
         </div>
 
         <div className="flex min-h-[420px] flex-1 flex-col rounded-2xl border border-slate-800 bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4"><div><h2 className="font-semibold">Диалог с AI CFO</h2><p className="mt-1 text-xs text-slate-500">Контекст: {monthLabel}</p></div><button type="button" onClick={() => { setMessages([]); setError(""); }} disabled={loading || messages.length === 0} className="text-xs text-slate-400 hover:text-white disabled:opacity-40">Очистить диалог</button></div>
+          <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4"><div><h2 className="font-semibold">Диалог с AI CFO</h2><p className="mt-1 text-xs text-slate-500">Контекст: {monthLabel}</p></div><button type="button" onClick={() => void clearDialog()} disabled={loading || historyLoading || messages.length === 0} className="text-xs text-slate-400 hover:text-white disabled:opacity-40">Очистить диалог</button></div>
           <div className="flex-1 space-y-4 p-5">
-            {messages.length === 0 ? <div className="mx-auto max-w-2xl py-8 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-400/10 text-2xl text-emerald-400">✦</div><h3 className="mt-4 text-lg font-semibold">Чем могу помочь с финансами?</h3><p className="mt-2 text-sm text-slate-500">Выберите вопрос или напишите свой. Я использую финансовые данные за {monthLabel.toLowerCase()}.</p><div className="mt-6 grid gap-2 sm:grid-cols-2">{suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => void sendMessage(suggestion)} disabled={loading || !month} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-left text-sm text-slate-300 transition hover:border-emerald-500/50 hover:bg-slate-800 disabled:opacity-50">{suggestion}</button>)}</div></div> : messages.map((message) => <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-7 md:max-w-[80%] ${message.role === "user" ? "bg-indigo-500/15 text-indigo-100" : "border border-slate-800 bg-slate-950/70 text-slate-200"}`}><p className="mb-1 text-xs font-semibold text-slate-500">{message.role === "user" ? "Вы" : "AI CFO"}</p>{message.role === "assistant" ? <AiResponse content={message.content} /> : message.content}</div></div>)}
+            {historyLoading ? <p className="py-8 text-center text-sm text-slate-500">Загружаем историю диалога...</p> : messages.length === 0 ? <div className="mx-auto max-w-2xl py-8 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-400/10 text-2xl text-emerald-400">✦</div><h3 className="mt-4 text-lg font-semibold">Чем могу помочь с финансами?</h3><p className="mt-2 text-sm text-slate-500">Выберите вопрос или напишите свой. Я использую финансовые данные за {monthLabel.toLowerCase()}.</p><div className="mt-6 grid gap-2 sm:grid-cols-2">{suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => void sendMessage(suggestion)} disabled={loading || !month} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-left text-sm text-slate-300 transition hover:border-emerald-500/50 hover:bg-slate-800 disabled:opacity-50">{suggestion}</button>)}</div></div> : messages.map((message) => <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-7 md:max-w-[80%] ${message.role === "user" ? "bg-indigo-500/15 text-indigo-100" : "border border-slate-800 bg-slate-950/70 text-slate-200"}`}><p className="mb-1 text-xs font-semibold text-slate-500">{message.role === "user" ? "Вы" : "AI CFO"}</p>{message.role === "assistant" ? <AiResponse content={message.content} /> : message.content}</div></div>)}
             {loading && <div className="flex justify-start"><div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm text-slate-400">AI анализирует данные и готовит ответ...</div></div>}
-            {error && <div role="alert" className="rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300">{error}<button type="button" onClick={() => void sendMessage(messages[messages.length - 1]?.content ?? "")} className="ml-3 underline">Повторить</button></div>}
+            {error && <div role="alert" className="rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300">{error}<button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last?.role === "user") void sendMessage(last.content, last.id); }} className="ml-3 underline">Повторить</button></div>}
           </div>
           <form onSubmit={handleSubmit} className="border-t border-slate-800 p-4">
-            <div className="flex items-end gap-3"><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder="Например: почему в этом месяце расходы выросли?" disabled={loading || !month} className="min-h-12 flex-1 resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-emerald-400 disabled:opacity-50" /><button type="submit" disabled={loading || !input.trim() || !month} className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">Отправить</button></div>
+            <div className="flex items-end gap-3"><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder="Например: почему в этом месяце расходы выросли?" disabled={loading || historyLoading || !month} className="min-h-12 flex-1 resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-emerald-400 disabled:opacity-50" /><button type="submit" disabled={loading || historyLoading || !input.trim() || !month} className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">Отправить</button></div>
             <p className="mt-2 text-xs text-slate-600">Не отправляйте пароли, банковские реквизиты и другие секретные данные.</p>
           </form>
         </div>
