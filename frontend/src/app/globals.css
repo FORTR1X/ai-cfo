@@ -52,3 +52,21 @@ body {
     animation-duration: 1ms !important;
   }
 }
+
+
+@keyframes aiPulse {
+  0%, 100% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes aiSpark {
+  0%, 100% { opacity: 0.82; transform: rotate(0deg) scale(1); }
+  50% { opacity: 1; transform: rotate(12deg) scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="aiPulse"],
+  [class*="aiSpark"] {
+    animation: none !important;
+  }
+}
