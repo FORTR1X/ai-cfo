@@ -72,33 +72,22 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
 
   useEffect(() => {
     if (activeDatePicker === null) return;
+    // The full-screen backdrop is used on narrow screens only.
+    // Avoid fixing the body: it moves sticky navigation out of the viewport.
+    if (window.matchMedia("(min-width: 640px)").matches) return;
 
-    const scrollY = window.scrollY;
-    const body = document.body;
-    const previous = {
-      position: body.style.position,
-      top: body.style.top,
-      left: body.style.left,
-      right: body.style.right,
-      width: body.style.width,
-      overflow: body.style.overflow,
+    const preventBackgroundScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[role="dialog"]')) return;
+      event.preventDefault();
     };
 
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.left = "0";
-    body.style.right = "0";
-    body.style.width = "100%";
-    body.style.overflow = "hidden";
+    document.addEventListener("touchmove", preventBackgroundScroll, { passive: false });
+    document.addEventListener("wheel", preventBackgroundScroll, { passive: false });
 
     return () => {
-      body.style.position = previous.position;
-      body.style.top = previous.top;
-      body.style.left = previous.left;
-      body.style.right = previous.right;
-      body.style.width = previous.width;
-      body.style.overflow = previous.overflow;
-      window.scrollTo(0, scrollY);
+      document.removeEventListener("touchmove", preventBackgroundScroll);
+      document.removeEventListener("wheel", preventBackgroundScroll);
     };
   }, [activeDatePicker]);
   // Deterministic initial values keep server prerender and first client render identical.
@@ -441,7 +430,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                       </button>
 
                       {activeDatePicker === index && (
-                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 sm:contents" onClick={() => setActiveDatePicker(null)}><div role="dialog" aria-modal="true" aria-label="Выбор даты операции" onClick={(event) => event.stopPropagation()} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:left-0 sm:top-full sm:z-50 sm:mt-2 sm:w-72 sm:max-w-none">
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[1px] sm:contents" onClick={() => setActiveDatePicker(null)}><div role="dialog" aria-modal="true" aria-label="Выбор даты операции" onClick={(event) => event.stopPropagation()} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:left-0 sm:top-full sm:z-50 sm:mt-2 sm:w-72 sm:max-w-none">
                           <div className="mb-4 flex items-center justify-between">
                             <button
                               type="button"
