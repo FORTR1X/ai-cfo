@@ -341,6 +341,39 @@ def create_or_update_budget(
     )
 
 
+@app.delete("/budgets")
+def delete_budget(
+    category: str = Query(..., min_length=1, max_length=100),
+    month: date = Query(..., description="Любая дата нужного месяца"),
+    current_user: dict = Depends(get_current_user),
+):
+    """Удаляет бюджет только текущего пользователя за выбранный месяц."""
+    month_start = normalize_month(month)
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                DELETE FROM public.budgets
+                WHERE user_id = %s
+                  AND category = %s
+                  AND month = %s
+                RETURNING category
+            """, (current_user["sub"], category, month_start))
+            row = cur.fetchone()
+
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Бюджет не найден.",
+        )
+
+    return {
+        "status": "success",
+        "category": row[0],
+        "message": "Бюджет удалён.",
+    }
+
+
 @app.get("/budgets", response_model=list[BudgetResponse])
 def list_budgets(
     month: date | None = Query(default=None),
