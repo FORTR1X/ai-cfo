@@ -604,6 +604,7 @@ def purchase_trends(
                     i.normalized_name,
                     MAX(i.name),
                     i.category,
+                    i.unit,
                     date_trunc('month', t.transaction_date)::date AS month,
                     SUM(i.amount),
                     COUNT(DISTINCT t.id),
@@ -614,7 +615,7 @@ def purchase_trends(
                 WHERE t.type = 'expense'
                   AND t.transaction_date >= %s
                   AND t.transaction_date < %s
-                GROUP BY i.normalized_name, i.category, date_trunc('month', t.transaction_date)
+                GROUP BY i.normalized_name, i.category, i.unit, date_trunc('month', t.transaction_date)
                 ORDER BY SUM(i.amount) DESC
             """, (start_month, month_end))
             rows = cur.fetchall()
@@ -638,12 +639,13 @@ def purchase_trends(
             coverage = cur.fetchone()
 
     product_map = {}
-    for normalized_name, display_name, category, month_value, amount, purchase_count, quantity, avg_price in rows:
-        key = (normalized_name, category)
+    for normalized_name, display_name, category, unit, month_value, amount, purchase_count, quantity, avg_price in rows:
+        key = (normalized_name, category, unit)
         product = product_map.setdefault(key, {
             "normalized_name": normalized_name,
             "name": display_name,
             "category": category,
+            "unit": unit,
             "total_amount": Decimal("0"),
             "purchase_count": 0,
             "total_quantity": Decimal("0"),
