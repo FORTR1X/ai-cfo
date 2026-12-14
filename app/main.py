@@ -549,6 +549,123 @@ def monthly_report(
     )
 
 
+@app.get("/reports/purchase-trends")
+def purchase_trends(
+    months: int = Query(default=6, ge=2, le=24),
+    current_user: dict = Depends(get_current_user),
+):
+    """Динамика повторяющихся товарных покупок и полнота детализации."""
+    today = date.today()
+    current_month = date(today.year, today.month, 1)
+    start_index = current_month.year * 12 + current_month.month - 1 - (months - 1)
+    start_month = date(start_index // 12, start_index % 12 + 1, 1)
+    month_end = next_month(current_month)
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    i.normalized_name,
+                    MAX(i.name),
+                    i.category,
+                    date_trunc('month', t.transaction_date)::date AS month,
+                    SUM(i.amount),
+                    COUNT(DISTINCT t.id),
+                    SUM(i.quantity),
+                    AVG(i.unit_price)
+                FROM public.transaction_items i
+                JOIN public.transactions t ON t.id = i.transaction_id
+                WHERE t.type = 'expense'
+                  AND t.transaction_date >= %s
+                  AND t.transaction_date < %s
+                GROUP BY i.normalized_name, i.category, date_trunc('month', t.transaction_date)
+                ORDER BY SUM(i.amount) DESC
+            """, (start_month, month_end))
+            rows = cur.fetchall()
+
+            cur.execute("""
+                SELECT
+                    COALESCE(SUM(t.amount), 0),
+                    COALESCE(SUM(COALESCE(i.allocated, 0)), 0),
+                    COALESCE(SUM(t.amount - COALESCE(i.allocated, 0)), 0)
+                FROM public.transactions t
+                LEFT JOIN (
+                    SELECT transaction_id, SUM(amount) AS allocated
+                    FROM public.transaction_items
+                    WHERE user_id = %s
+                    GROUP BY transaction_id
+                ) i ON i.transaction_id = t.id
+                WHERE t.type = 'expense'
+                  AND t.transaction_date >= %s
+                  AND t.transaction_date < %s
+            """, (current_user["sub"], start_month, month_end))
+            coverage = cur.fetchone()
+
+    product_map = {}
+    for normalized_name, display_name, category, month_value, amount, purchase_count, quantity, avg_price in rows:
+        key = (normalized_name, category)
+        product = product_map.setdefault(key, {
+            "normalized_name": normalized_name,
+            "name": display_name,
+            "category": category,
+            "total_amount": Decimal("0"),
+            "purchase_count": 0,
+            "total_quantity": Decimal("0"),
+            "average_unit_price": None,
+            "monthly": {},
+        })
+        product["total_amount"] += Decimal(amount)
+        product["purchase_count"] += int(purchase_count)
+        if quantity is not None:
+            product["total_quantity"] += Decimal(quantity)
+        if avg_price is not None:
+            product["average_unit_price"] = Decimal(avg_price)
+        product["monthly"][month_value.isoformat()] = Decimal(amount)
+
+    previous_index = current_month.year * 12 + current_month.month - 2
+    previous_month = date(previous_index // 12, previous_index % 12 + 1, 1)
+    products = []
+    for product in product_map.values():
+        current_amount = product["monthly"].get(current_month.isoformat(), Decimal("0"))
+        previous_amount = product["monthly"].get(previous_month.isoformat(), Decimal("0"))
+        delta = current_amount - previous_amount
+        delta_percent = (
+            (delta / previous_amount * Decimal("100")).quantize(Decimal("0.1"))
+            if previous_amount > 0 else None
+        )
+        products.append({
+            **product,
+            "current_month_amount": current_amount,
+            "previous_month_amount": previous_amount,
+            "change_amount": delta,
+            "change_percent": delta_percent,
+            "monthly": [
+                {"month": month_key, "amount": amount}
+                for month_key, amount in sorted(product["monthly"].items())
+            ],
+        })
+    products.sort(key=lambda product: product["total_amount"], reverse=True)
+
+    total_expenses = Decimal(coverage[0])
+    itemized_amount = Decimal(coverage[1])
+    unallocated_amount = Decimal(coverage[2])
+    coverage_percent = (
+        (itemized_amount / total_expenses * Decimal("100")).quantize(Decimal("0.1"))
+        if total_expenses > 0 else Decimal("0")
+    )
+
+    return {
+        "from_month": start_month,
+        "to_month": current_month,
+        "months": months,
+        "total_expenses": total_expenses,
+        "itemized_amount": itemized_amount,
+        "unallocated_amount": unallocated_amount,
+        "coverage_percent": coverage_percent,
+        "products": products[:50],
+    }
+
+
 @app.get("/budgets/status")
 def get_budgets_status(
     month: date = Query(..., description="Любая дата нужного месяца"),
