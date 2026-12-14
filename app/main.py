@@ -525,27 +525,19 @@ def monthly_report(
 
             totals = cur.fetchone()
 
-            cur.execute("""
-                SELECT category, SUM(amount)
-                FROM public.transactions
-                WHERE type = 'expense'
-                  AND transaction_date >= %s
-                  AND transaction_date < %s
-                GROUP BY category
-                ORDER BY SUM(amount) DESC
-            """, (month_start, month_end))
-
-            category_rows = cur.fetchall()
-
     total_income = Decimal(totals[0])
     total_expenses = Decimal(totals[1])
 
+    period_transactions = [
+        transaction
+        for transaction in get_transactions(current_user)
+        if transaction.type == "expense"
+        and month_start <= transaction.transaction_date < month_end
+    ]
+    category_totals = calculate_category_expenses(period_transactions)
     expenses_by_category = [
-        CategoryExpense(
-            category=row[0],
-            amount=Decimal(row[1]),
-        )
-        for row in category_rows
+        CategoryExpense(category=category, amount=amount)
+        for category, amount in sorted(category_totals.items(), key=lambda entry: entry[1], reverse=True)
     ]
 
     return MonthlyReport(
@@ -583,25 +575,10 @@ def get_budgets_status(
                 for row in cur.fetchall()
             ]
 
-            cur.execute("""
-                SELECT type, amount, category, description, transaction_date
-                FROM public.transactions
-                WHERE transaction_date >= %s
-                  AND transaction_date < %s
-                ORDER BY transaction_date, created_at
-            """, (month_start, month_end))
-
-            rows = cur.fetchall()
-
     transactions = [
-        Transaction(
-            type=row[0],
-            amount=row[1],
-            category=row[2],
-            description=row[3] or "",
-            transaction_date=row[4],
-        )
-        for row in rows
+        transaction
+        for transaction in get_transactions(current_user)
+        if month_start <= transaction.transaction_date < month_end
     ]
 
     return calculate_budget_status(
