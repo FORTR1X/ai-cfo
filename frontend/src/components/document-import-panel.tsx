@@ -265,7 +265,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
 
       {candidates.length > 0 && (
         <div className="mt-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="font-semibold">Найденные операции</h3>
               <p className="mt-1 text-xs text-slate-500">
@@ -276,7 +276,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
               type="button"
               onClick={handleConfirm}
               disabled={saving || selectedCount === 0}
-              className="ml-auto min-h-11 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+              className="min-h-12 w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 sm:ml-auto sm:w-auto"
             >
               {saving ? "Сохраняю..." : "Добавить отмеченные операции"}
             </button>
@@ -542,7 +542,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
 
                   {item.type === "expense" && (
                     <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-200">Товары в покупке</p>
                           <p className="mt-1 text-xs text-slate-500">Если чек без товарных строк, оставь список пустым.</p>
@@ -550,7 +550,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                         <button
                           type="button"
                           onClick={() => updateCandidate(index, { items: [...item.items, { name: "", normalized_name: "", category: item.category || "Продукты", unit: null, quantity: null, unit_price: null, amount: 0 }] })}
-                          className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                          className="min-h-11 w-full rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10 sm:w-auto"
                         >
                           + Добавить товар
                         </button>
