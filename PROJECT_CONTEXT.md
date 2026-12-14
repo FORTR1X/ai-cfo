@@ -451,3 +451,5 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - No backend, API, or database changes. Build and real-device visual testing have not been run; verify on narrow phone widths (including around 320–375px) and desktop.
 
 - On short phone screens (for example landscape orientation), picker panels are additionally limited to the viewport height and scroll internally, so the calendar controls remain reachable.
+
+- Updated picker backdrop from heavy dimming to a subtle black 40% overlay. While any month/date picker is open, the page behind it is locked in place (including mobile Safari-style body scrolling); the original scroll position and inline body styles are restored when the picker closes or a date/month is selected. The picker panel itself retains internal scrolling with overscroll containment.
