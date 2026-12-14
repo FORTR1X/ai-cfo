@@ -271,7 +271,7 @@ export default function BudgetsPage() {
               </button>
 
               {calendarOpen && (
-                <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:contents" onClick={() => setCalendarOpen(false)}><div role="dialog" aria-modal="true" aria-label="Выбор месяца" onClick={(event) => event.stopPropagation()} className="relative w-full max-w-xs rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:right-0 sm:z-50 sm:mt-2 sm:w-72 sm:max-w-none">
                   <div className="mb-5 flex items-center justify-between">
                     <button
                       type="button"
@@ -317,7 +317,7 @@ export default function BudgetsPage() {
                   >
                     Закрыть
                   </button>
-                </div>
+                </div></div>
               )}
             </div>
 
