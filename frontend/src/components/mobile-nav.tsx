@@ -30,7 +30,13 @@ export default function MobileNav() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeMenu();
+      if (event.key === "Escape") {
+        setClosing(true);
+        window.setTimeout(() => {
+          setOpen(false);
+          setClosing(false);
+        }, 220);
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => {
