@@ -199,7 +199,7 @@ export default function ReportsPage() {
                           const change = Number(product.change_amount);
                           const percent = product.change_percent == null ? null : Number(product.change_percent);
                           return (
-                            <tr key={product.normalized_name + product.category}>
+                            <tr key={product.normalized_name + product.category + (product.unit ?? "")}>
                               <td className="py-3 pr-4 font-medium text-slate-200">{product.name}</td>
                               <td className="py-3 pr-4 text-slate-400">{product.category}</td>
                               <td className="py-3 pr-4 text-slate-500">{product.unit || "—"}</td>
