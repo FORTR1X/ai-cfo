@@ -588,7 +588,7 @@ export default function TransactionsPage() {
                           <div className="mt-2 space-y-1 border-l border-slate-700 pl-3">
                             {transaction.items.map((item) => (
                               <div key={item.id} className="flex justify-between gap-4 text-slate-400">
-                                <span>{item.name} · {item.category}</span><span className="whitespace-nowrap">{formatMoney(item.amount, currency)}</span>
+                                <span>{item.name} · {item.category}{item.quantity != null ? ` · ${item.quantity} ${item.unit || "ед."}` : ""}</span><span className="whitespace-nowrap">{formatMoney(item.amount, currency)}</span>
                               </div>
                             ))}
                           </div>
