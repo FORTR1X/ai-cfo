@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getMonthlyReport, type MonthlyReport } from "@/lib/api";
+import { getMonthlyReport, getPurchaseTrends, type MonthlyReport, type PurchaseTrends } from "@/lib/api";
 import { formatMoney, useCurrency, CURRENCIES } from "@/lib/currency";
 
 const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
@@ -26,6 +26,8 @@ export default function ReportsPage() {
   const { currency, setCurrency } = useCurrency();
   const [month, setMonth] = useState("");
   const [report, setReport] = useState<MonthlyReport | null>(null);
+  const [purchaseTrends, setPurchaseTrends] = useState<PurchaseTrends | null>(null);
+  const [trendMonths, setTrendMonths] = useState(6);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -42,8 +44,14 @@ export default function ReportsPage() {
       setLoading(true);
       setError("");
       try {
-        const data = await getMonthlyReport(month);
-        if (!cancelled) setReport(data);
+        const [data, trends] = await Promise.all([
+          getMonthlyReport(month),
+          getPurchaseTrends(trendMonths),
+        ]);
+        if (!cancelled) {
+          setReport(data);
+          setPurchaseTrends(trends);
+        }
       } catch (err) {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : "Не удалось загрузить отчёт.";
@@ -55,7 +63,7 @@ export default function ReportsPage() {
     }
     load();
     return () => { cancelled = true; };
-  }, [month, router, refreshKey]);
+  }, [month, router, refreshKey, trendMonths]);
 
   function logout() {
     sessionStorage.removeItem("ai_cfo_access_token");
@@ -133,6 +141,85 @@ export default function ReportsPage() {
               </div>
               <p className="mt-6 text-xs leading-5 text-slate-500">Отчёт учитывает только операции, зарегистрированные в выбранном месяце. Валюта меняет отображаемый символ и формат, но не пересчитывает суммы.</p>
             </div>
+          </section>
+
+          <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Повторяющиеся покупки</h2>
+                <p className="mt-1 text-sm text-slate-500">Динамика расходов по конкретным товарам и полнота детализации чеков.</p>
+              </div>
+              <select value={trendMonths} onChange={(event) => setTrendMonths(Number(event.target.value))} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                <option value={3}>3 месяца</option>
+                <option value={6}>6 месяцев</option>
+                <option value={12}>12 месяцев</option>
+                <option value={24}>24 месяца</option>
+              </select>
+            </div>
+
+            {purchaseTrends && (
+              <>
+                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                    <p className="text-xs text-slate-500">Детализировано товарами</p>
+                    <p className="mt-2 text-xl font-semibold text-emerald-300">{Number(purchaseTrends.coverage_percent).toFixed(1)}%</p>
+                    <p className="mt-1 text-xs text-slate-500">{formatMoney(purchaseTrends.itemized_amount, currency)}</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                    <p className="text-xs text-slate-500">Не распределено</p>
+                    <p className="mt-2 text-xl font-semibold">{formatMoney(purchaseTrends.unallocated_amount, currency)}</p>
+                    <p className="mt-1 text-xs text-slate-500">Общие суммы без товарных строк</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                    <p className="text-xs text-slate-500">Расходы за период</p>
+                    <p className="mt-2 text-xl font-semibold">{formatMoney(purchaseTrends.total_expenses, currency)}</p>
+                    <p className="mt-1 text-xs text-slate-500">Все покупки, без двойного учёта</p>
+                  </div>
+                </div>
+
+                <div className="mt-6 overflow-x-auto">
+                  {purchaseTrends.products.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-slate-500">Пока нет покупок с товарной детализацией. Добавь товары к расходу вручную или загрузи подробный чек.</p>
+                  ) : (
+                    <table className="w-full min-w-[680px] text-left text-sm">
+                      <thead className="border-b border-slate-800 text-xs text-slate-500">
+                        <tr>
+                          <th className="pb-3 pr-4 font-medium">Товар</th>
+                          <th className="pb-3 pr-4 font-medium">Категория</th>
+                          <th className="pb-3 pr-4 text-right font-medium">За период</th>
+                          <th className="pb-3 pr-4 text-right font-medium">Покупок</th>
+                          <th className="pb-3 text-right font-medium">Изменение к прошлому месяцу</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800">
+                        {purchaseTrends.products.map((product) => {
+                          const change = Number(product.change_amount);
+                          const percent = product.change_percent == null ? null : Number(product.change_percent);
+                          return (
+                            <tr key={product.normalized_name + product.category}>
+                              <td className="py-3 pr-4 font-medium text-slate-200">{product.name}</td>
+                              <td className="py-3 pr-4 text-slate-400">{product.category}</td>
+                              <td className="py-3 pr-4 text-right whitespace-nowrap">{formatMoney(product.total_amount, currency)}</td>
+                              <td className="py-3 pr-4 text-right text-slate-400">{product.purchase_count}</td>
+                              <td className="py-3 text-right whitespace-nowrap">
+                                {percent == null ? <span className="text-slate-500">Нет базы для сравнения</span> : (
+                                  <span className={change > 0 ? "text-rose-300" : change < 0 ? "text-emerald-300" : "text-slate-400"}>
+                                    {change > 0 ? "+" : ""}{formatMoney(change, currency)} ({percent > 0 ? "+" : ""}{percent.toFixed(1)}%)
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                <p className="mt-4 text-xs leading-5 text-slate-500">
+                  Сравнение изменения — текущий календарный месяц к предыдущему. Если в предыдущем месяце товара не было, процент не рассчитывается. Покрытие показывает долю расходов, подтверждённую товарными строками.
+                </p>
+              </>
+            )}
           </section>
         </> : <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">Нет данных для отображения.</div>}
       </section>
