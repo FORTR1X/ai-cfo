@@ -4,10 +4,10 @@ import io
 import json
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
-from functools import lru_cache
+from decimal import Decimal
 from typing import Literal
 
+import numpy as np
 import pypdfium2 as pdfium
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from openai import OpenAIError
@@ -23,9 +23,6 @@ router = APIRouter()
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_PDF_PAGES = 8
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
-SUPPORTED_CURRENCIES = {"RUB", "EUR", "USD"}
-
-
 class ImportedTransaction(BaseModel):
     type: Literal["income", "expense"] | None = None
     amount: Decimal | None = Field(default=None, gt=0)
@@ -61,14 +58,14 @@ def _get_ocr_engine():
         ) from exc
 
     if not hasattr(_get_ocr_engine, "engine"):
-        _get_ocr_engine.engine = PaddleOCR(lang="ru")
+        _get_ocr_engine.engine = PaddleOCR(lang="ru", ocr_version="PP-OCRv5", device="cpu")
     return _get_ocr_engine.engine
 
 
 def _ocr_image(image: Image.Image) -> str:
     engine = _get_ocr_engine()
     try:
-        results = engine.predict(image.convert("RGB"))
+        results = engine.predict(np.asarray(image.convert("RGB")))
     except Exception as exc:
         raise HTTPException(
             status_code=422,
@@ -176,6 +173,14 @@ def preview_transaction_import(
             status_code=422,
             detail="Не удалось прочитать достаточно текста. Попробуйте более чёткое фото или PDF.",
         )
+
+    # Remove card numbers and explicit security codes before sending OCR text to the AI provider.
+    safe_text = re.sub(r"(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d)", "[НОМЕР КАРТЫ СКРЫТ]", extracted_text)
+    safe_text = re.sub(
+        r"(?i)\\b(CVV|CVC|PIN|ПИН|КОД ДОСТУПА)\\s*[:№-]?\\s*\\d{3,8}\\b",
+        r"\\1 [СКРЫТО]",
+        safe_text,
+    )
 
     prompt = (
         "Извлеки финансовые операции из текста банковского документа или чека. "
