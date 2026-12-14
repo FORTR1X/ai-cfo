@@ -159,11 +159,11 @@ def save_transaction_items(cur, transaction_id, user_id, items):
         )
         cur.execute("""
             INSERT INTO public.transaction_items
-                (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                (transaction_id, user_id, name, normalized_name, category, unit, quantity, unit_price, amount)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (
             transaction_id, user_id, name[:160], normalized_name[:160],
-            item.category.strip()[:100], item.quantity, unit_price, item.amount,
+            item.category.strip()[:100], item.unit.strip()[:20] if item.unit and item.unit.strip() else None, item.quantity, unit_price, item.amount,
         ))
 
 
@@ -238,7 +238,7 @@ def list_transactions_detailed(
             items_by_transaction = {str(value): [] for value in ids}
             if ids:
                 cur.execute("""
-                    SELECT transaction_id, id, name, normalized_name, category, quantity, unit_price, amount
+                    SELECT transaction_id, id, name, normalized_name, category, unit, quantity, unit_price, amount
                     FROM public.transaction_items
                     WHERE transaction_id = ANY(%s)
                     ORDER BY created_at, id
@@ -249,9 +249,10 @@ def list_transactions_detailed(
                         "name": item_row[2],
                         "normalized_name": item_row[3],
                         "category": item_row[4],
-                        "quantity": item_row[5],
-                        "unit_price": item_row[6],
-                        "amount": item_row[7],
+                        "unit": item_row[5],
+                        "quantity": item_row[6],
+                        "unit_price": item_row[7],
+                        "amount": item_row[8],
                     })
 
     result = []
