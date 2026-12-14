@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: ai-cfo-api-staging
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: staging
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: RUSAPIX_API_KEY
+        sync: false
+      - key: RUSAPIX_BASE_URL
+        value: https://rusapix.ru/v1
+      - key: RUSAPIX_MODEL
+        value: deepseek/deepseek-v4.1-flash-1017
+      - key: FRONTEND_ORIGINS
+        sync: false
