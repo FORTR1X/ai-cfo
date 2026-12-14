@@ -155,7 +155,7 @@ def save_transaction_items(cur, transaction_id, user_id, items):
         normalized_name = (item.normalized_name.strip() if item.normalized_name and item.normalized_name.strip() else name.casefold())
         unit_price = (
             (item.amount / item.quantity).quantize(Decimal("0.01"))
-            if item.quantity else item.unit_price
+            if item.quantity and item.unit else item.unit_price
         )
         cur.execute("""
             INSERT INTO public.transaction_items
@@ -609,7 +609,8 @@ def purchase_trends(
                     SUM(i.amount),
                     COUNT(DISTINCT t.id),
                     SUM(i.quantity),
-                    SUM(i.amount) FILTER (WHERE i.quantity IS NOT NULL) / NULLIF(SUM(i.quantity), 0)
+                    SUM(i.amount) FILTER (WHERE i.quantity IS NOT NULL AND i.unit IS NOT NULL)
+                      / NULLIF(SUM(i.quantity) FILTER (WHERE i.quantity IS NOT NULL AND i.unit IS NOT NULL), 0)
                 FROM public.transaction_items i
                 JOIN public.transactions t ON t.id = i.transaction_id
                 WHERE t.type = 'expense'
