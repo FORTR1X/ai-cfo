@@ -120,6 +120,8 @@ def validate_transaction_items(transaction: Transaction):
     items = transaction.items or []
     if items and transaction.type != "expense":
         raise HTTPException(status_code=422, detail="Детализация товарами доступна только для расходов.")
+    if any(not item.name.strip() or not item.category.strip() for item in items):
+        raise HTTPException(status_code=422, detail="У каждой товарной позиции должны быть указаны название и категория.")
     allocated = sum((item.amount for item in items), Decimal("0"))
     if allocated > transaction.amount:
         raise HTTPException(
@@ -132,7 +134,7 @@ def save_transaction_items(cur, transaction_id, user_id, items):
     cur.execute("DELETE FROM public.transaction_items WHERE transaction_id = %s", (transaction_id,))
     for item in items:
         name = item.name.strip()
-        normalized_name = (item.normalized_name or name.casefold()).strip()
+        normalized_name = (item.normalized_name.strip() if item.normalized_name and item.normalized_name.strip() else name.casefold())
         unit_price = item.unit_price
         if unit_price is None and item.quantity:
             unit_price = (item.amount / item.quantity).quantize(Decimal("0.01"))
