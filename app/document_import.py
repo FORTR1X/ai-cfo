@@ -387,13 +387,16 @@ def confirm_transaction_import(
                 for entry in item.items:
                     name = entry.name.strip()
                     normalized_name = (entry.normalized_name or name.casefold()).strip()
+                    unit_price = entry.unit_price
+                    if unit_price is None and entry.quantity:
+                        unit_price = (entry.amount / entry.quantity).quantize(Decimal("0.01"))
                     cur.execute("""
                         INSERT INTO public.transaction_items
                             (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """, (
                         transaction_id, current_user["sub"], name[:160], normalized_name[:160],
-                        entry.category.strip()[:100], entry.quantity, entry.unit_price, entry.amount,
+                        entry.category.strip()[:100], entry.quantity, unit_price, entry.amount,
                     ))
                 saved_ids.append(str(transaction_id))
 
