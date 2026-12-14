@@ -75,14 +75,33 @@ class AIFinancialReviewRequest(BaseModel):
 # -------------------------
 
 def get_transactions(current_user: dict):
-    """Возвращает суммы для финансовых агрегатов с учётом распределённых товаров."""
+    """Получает исходные финансовые операции пользователя без товарного разбиения."""
     with get_connection(current_user) as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT t.type, t.amount, t.category, t.description, t.transaction_date
-                FROM public.transactions t
-                WHERE t.type = 'income'
-                UNION ALL
+                SELECT type, amount, category, description, transaction_date
+                FROM public.transactions
+                ORDER BY transaction_date, created_at
+            """)
+            rows = cur.fetchall()
+
+    return [
+        Transaction(
+            type=row[0],
+            amount=row[1],
+            category=row[2],
+            description=row[3] or "",
+            transaction_date=row[4],
+        )
+        for row in rows
+    ]
+
+
+def get_expense_allocations(current_user: dict):
+    """Разбивает расходы на товарные категории и остаток, не меняя родительские операции."""
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
                 SELECT 'expense', i.amount, i.category, t.description, t.transaction_date
                 FROM public.transactions t
                 JOIN public.transaction_items i ON i.transaction_id = t.id
@@ -393,8 +412,8 @@ def get_balance(
 def get_expenses(
     current_user: dict = Depends(get_current_user),
 ):
-    transactions = get_transactions(current_user)
-    return calculate_category_expenses(transactions)
+    allocations = get_expense_allocations(current_user)
+    return calculate_category_expenses(allocations)
 
 
 # -------------------------
@@ -507,8 +526,8 @@ def budget_check(
     budget: Budget,
     current_user: dict = Depends(get_current_user),
 ):
-    transactions = get_transactions(current_user)
-    return check_budget(transactions, budget)
+    allocations = get_expense_allocations(current_user)
+    return check_budget(allocations, budget)
 
 
 # -------------------------
@@ -548,9 +567,8 @@ def monthly_report(
 
     period_transactions = [
         transaction
-        for transaction in get_transactions(current_user)
-        if transaction.type == "expense"
-        and month_start <= transaction.transaction_date < month_end
+        for transaction in get_expense_allocations(current_user)
+        if month_start <= transaction.transaction_date < month_end
     ]
     category_totals = calculate_category_expenses(period_transactions)
     expenses_by_category = [
@@ -712,7 +730,7 @@ def get_budgets_status(
 
     transactions = [
         transaction
-        for transaction in get_transactions(current_user)
+        for transaction in get_expense_allocations(current_user)
         if month_start <= transaction.transaction_date < month_end
     ]
 
