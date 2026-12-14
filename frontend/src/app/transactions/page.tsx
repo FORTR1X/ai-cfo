@@ -498,7 +498,7 @@ export default function TransactionsPage() {
                       type="button"
                       onClick={() => setItems((current) => [...current, {
                         name: "", normalized_name: "", category: form.category.trim() || "Продукты",
-                        quantity: null, unit_price: null, amount: 0,
+                        unit: null, quantity: null, unit_price: null, amount: 0,
                       }])}
                       className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
                     >
@@ -508,7 +508,7 @@ export default function TransactionsPage() {
                   {items.length > 0 && (
                     <div className="mt-4 space-y-3">
                       {items.map((item, index) => (
-                        <div key={index} className="grid gap-2 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 lg:grid-cols-6">
+                        <div key={index} className="grid gap-2 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 lg:grid-cols-7">
                           <label className="text-xs text-slate-400 lg:col-span-2">
                             Товар
                             <input value={item.name} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, name: e.target.value, normalized_name: e.target.value.trim().toLocaleLowerCase("ru-RU") } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Например, молоко" />
@@ -520,6 +520,10 @@ export default function TransactionsPage() {
                           <label className="text-xs text-slate-400">
                             Категория
                             <input value={item.category} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, category: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Продукты" />
+                          </label>
+                          <label className="text-xs text-slate-400">
+                            Ед. изм.
+                            <input value={item.unit ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, unit: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="шт / л / кг" />
                           </label>
                           <label className="text-xs text-slate-400">
                             Количество
