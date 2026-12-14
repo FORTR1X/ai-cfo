@@ -548,10 +548,14 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                       {item.items.length > 0 && (
                         <div className="mt-3 space-y-2">
                           {item.items.map((entry, itemIndex) => (
-                            <div key={itemIndex} className="grid gap-2 rounded-lg border border-slate-800 p-2 sm:grid-cols-4">
+                            <div key={itemIndex} className="grid gap-2 rounded-lg border border-slate-800 p-2 sm:grid-cols-5">
                               <label className="text-xs text-slate-400">
                                 Товар
                                 <input value={entry.name} onChange={(event) => updateCandidateItem(index, itemIndex, { name: event.target.value, normalized_name: event.target.value.trim().toLocaleLowerCase("ru-RU") })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
+                              </label>
+                              <label className="text-xs text-slate-400">
+                                Общее название для аналитики
+                                <input value={entry.normalized_name ?? ""} onChange={(event) => updateCandidateItem(index, itemIndex, { normalized_name: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" placeholder="Молоко" />
                               </label>
                               <label className="text-xs text-slate-400">
                                 Категория товара
