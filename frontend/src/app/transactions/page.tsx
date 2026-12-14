@@ -390,6 +390,9 @@ export default function TransactionsPage() {
                 {CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
               </select>
             </label>
+            <Link href="/transactions/import" className="rounded-xl border border-slate-700 px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-emerald-400 hover:text-white">
+              Импорт из файла
+            </Link>
             <button onClick={openNewForm} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-400">
             + Добавить операцию
             </button>
