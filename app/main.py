@@ -518,7 +518,9 @@ def get_ai_financial_review_history(
                 SELECT id, role, content, created_at
                 FROM public.ai_messages
                 WHERE user_id = %s AND conversation_month = %s
-                ORDER BY created_at DESC, id DESC
+                ORDER BY created_at DESC,
+                         CASE role WHEN 'assistant' THEN 0 ELSE 1 END,
+                         id DESC
                 LIMIT 200
             """, (current_user["sub"], month_start))
             rows = cur.fetchall()
@@ -704,7 +706,14 @@ def ai_financial_review(
                     current_user["sub"], month_start, request.message,
                     current_user["sub"], month_start, answer,
                 ))
-                saved_messages = cur.fetchall()
+                saved_messages = sorted(
+            cur.fetchall(),
+            key=lambda row: (
+                row[3],
+                0 if row[1] == "user" else 1,
+                str(row[0]),
+            ),
+        )
 
         return {
             "month": financial_context["month"],
