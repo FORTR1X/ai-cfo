@@ -215,6 +215,7 @@ def preview_transaction_import(
                 "Твоя задача — только точное извлечение полей, а не финансовый совет. "
                 "Никогда не додумывай отсутствующие значения. Ответ — только JSON."
             ),
+            max_tokens=6000,
         )
     except (OpenAIError, RuntimeError) as exc:
         raise HTTPException(status_code=502, detail="AI-сервис временно недоступен.") from exc
