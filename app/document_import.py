@@ -61,7 +61,17 @@ def _get_ocr_engine():
         ) from exc
 
     if not hasattr(_get_ocr_engine, "engine"):
-        _get_ocr_engine.engine = PaddleOCR(lang="ru", ocr_version="PP-OCRv5", device="cpu")
+        # Keep OCR within Render's small memory limit: use the lightweight detector
+        # and skip optional document correction/orientation pipelines.
+        _get_ocr_engine.engine = PaddleOCR(
+            lang="ru",
+            ocr_version="PP-OCRv5",
+            device="cpu",
+            text_detection_model_name="PP-OCRv5_mobile_det",
+            use_doc_orientation_classify=False,
+            use_doc_unwarping=False,
+            use_textline_orientation=False,
+        )
     return _get_ocr_engine.engine
 
 
@@ -74,9 +84,17 @@ def _ocr_image(image: Image.Image) -> str:
             detail="NumPy не установлен. Создайте окружение на Python 3.13 и выполните pip install -r requirements.txt.",
         ) from exc
 
+    # Downscale oversized photos before OCR to reduce peak RAM usage.
+    image = image.convert("RGB")
+    max_side = 1800
+    if max(image.size) > max_side:
+        scale = max_side / max(image.size)
+        resized = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+        image = image.resize(resized, Image.Resampling.LANCZOS)
+
     engine = _get_ocr_engine()
     try:
-        results = engine.predict(np.asarray(image.convert("RGB")))
+        results = engine.predict(np.asarray(image))
     except Exception as exc:
         raise HTTPException(
             status_code=422,
