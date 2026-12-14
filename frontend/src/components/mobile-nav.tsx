@@ -52,7 +52,7 @@ export default function MobileNav() {
 
   return (
     <>
-      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-800/90 bg-slate-950/95 px-5 py-4 backdrop-blur-md md:hidden">
+      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-800/90 bg-slate-950/95 px-5 py-4 backdrop-blur-md lg:hidden">
         <Link href="/" onClick={() => open && closeMenu()} className="text-xl font-bold tracking-tight">
           AI <span className="text-emerald-400">CFO</span>
         </Link>
@@ -73,7 +73,7 @@ export default function MobileNav() {
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
             aria-label="Закрыть меню"
@@ -101,10 +101,12 @@ export default function MobileNav() {
                     href={item.href}
                     onClick={closeMenu}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center rounded-xl px-4 py-3.5 transition-colors duration-150 ${active ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-slate-300 hover:bg-slate-900 hover:text-white"}`}
+                    className={`flex items-center rounded-xl border px-4 py-3.5 transition-all duration-200 ${item.href === "/ai" ? active ? "border-violet-300/40 bg-gradient-to-r from-violet-500/20 via-fuchsia-500/10 to-transparent font-semibold text-violet-200 shadow-[0_0_22px_rgba(168,85,247,0.12)]" : "border-violet-400/20 bg-violet-400/[0.04] text-violet-300 hover:border-violet-300/40 hover:bg-violet-400/10" : active ? "border-emerald-400/10 bg-emerald-400/10 font-medium text-emerald-400" : "border-transparent text-slate-300 hover:bg-slate-900 hover:text-white"}`}
                   >
+                    {item.href === "/ai" && <span className={`mr-2 text-base ${active ? "animate-[aiSpark_2.8s_ease-in-out_infinite] text-violet-200" : "text-violet-300"}`}>✦</span>}
                     {item.label}
-                    {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+                    {item.href === "/ai" && !active && <span className="ml-auto rounded-full border border-violet-300/20 px-2 py-0.5 text-[9px] font-semibold tracking-wider text-violet-300/80">AI</span>}
+                    {active && <span className={`ml-auto h-1.5 w-1.5 rounded-full ${item.href === "/ai" ? "animate-[aiPulse_2s_ease-in-out_infinite] bg-violet-300" : "bg-emerald-400"}`} />}
                   </Link>
                 );
               })}
