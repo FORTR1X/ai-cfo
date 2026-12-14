@@ -64,6 +64,7 @@ class AIChatRequest(BaseModel):
 class AIFinancialReviewRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     month: date
+    currency: str = Field(default="RUB", pattern="^(RUB|EUR|USD)$")
 
 
 # -------------------------
@@ -628,6 +629,8 @@ def ai_financial_review(
                 "Актуальные финансовые данные пользователя за выбранный месяц "
                 "в формате JSON:\n"
                 f"{context_json}\n\n"
+                "Валюта отображения интерфейса (числовые суммы не конвертируются): "
+                f"{request.currency}.\n"
                 "Новый вопрос пользователя:\n"
                 f"{request.message}"
             ),
