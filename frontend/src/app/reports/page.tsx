@@ -186,6 +186,7 @@ export default function ReportsPage() {
                         <tr>
                           <th className="pb-3 pr-4 font-medium">Товар</th>
                           <th className="pb-3 pr-4 font-medium">Категория</th>
+                          <th className="pb-3 pr-4 font-medium">Ед.</th>
                           <th className="pb-3 pr-4 text-right font-medium">За период</th>
                           <th className="pb-3 pr-4 text-right font-medium">Покупок</th>
                           <th className="pb-3 pr-4 text-right font-medium">Количество</th>
@@ -201,6 +202,7 @@ export default function ReportsPage() {
                             <tr key={product.normalized_name + product.category}>
                               <td className="py-3 pr-4 font-medium text-slate-200">{product.name}</td>
                               <td className="py-3 pr-4 text-slate-400">{product.category}</td>
+                              <td className="py-3 pr-4 text-slate-500">{product.unit || "—"}</td>
                               <td className="py-3 pr-4 text-right whitespace-nowrap">{formatMoney(product.total_amount, currency)}</td>
                               <td className="py-3 pr-4 text-right text-slate-400">{product.purchase_count}</td>
                               <td className="py-3 pr-4 text-right text-slate-400">{Number(product.total_quantity) > 0 ? Number(product.total_quantity).toLocaleString("ru-RU") : "—"}</td>
