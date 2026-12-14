@@ -282,6 +282,41 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
 
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="text-xs text-slate-400">
+                      Статус операции
+                      <select
+                        value={item.status}
+                        onChange={(event) => updateCandidate(index, { status: event.target.value as ImportCandidate["status"] })}
+                        className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white"
+                      >
+                        <option value="completed">Завершена</option>
+                        <option value="pending">Ожидает</option>
+                        <option value="cancelled">Отменена</option>
+                        <option value="unknown">Неизвестен — нужна проверка</option>
+                      </select>
+                    </label>
+                    <label className="text-xs text-slate-400">
+                      Валюта операции
+                      <select
+                        value={item.currency}
+                        onChange={(event) => updateCandidate(index, { currency: event.target.value, currency_matches_app: event.target.value === currency })}
+                        className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white"
+                      >
+                        <option value="RUB">RUB</option>
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                        {!(["RUB", "EUR", "USD"] as string[]).includes(item.currency) && <option value={item.currency}>{item.currency}</option>}
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-2 self-end pb-2 text-xs text-slate-400 sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={item.is_transfer}
+                        onChange={(event) => updateCandidate(index, { is_transfer: event.target.checked })}
+                        className="h-4 w-4 accent-emerald-400"
+                      />
+                      Это перевод между моими счетами
+                    </label>
+                    <label className="text-xs text-slate-400">
                       Тип
                       <select
                         value={item.type ?? ""}
