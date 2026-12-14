@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import MobileNav from "@/components/mobile-nav";
 import { getMonthlyReport, getPurchaseTrends, getTransactions, type MonthlyReport, type PurchaseTrends, type Transaction } from "@/lib/api";
 import { formatMoney, useCurrency, CURRENCIES } from "@/lib/currency";
 
@@ -143,7 +144,8 @@ export default function ReportsPage() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-white md:flex">
-      <aside className="w-full border-b border-slate-800 p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+      <MobileNav />
+      <aside className="hidden w-64 shrink-0 border-b border-slate-800 p-6 md:block md:min-h-screen md:border-b-0 md:border-r">
         <div className="mb-10 text-2xl font-bold tracking-tight">AI <span className="text-emerald-400">CFO</span></div>
         <nav className="space-y-2 text-sm">
           {[
