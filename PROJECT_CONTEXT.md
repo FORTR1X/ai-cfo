@@ -405,3 +405,11 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - «Сумма» и кнопка удаления находятся в одном flex-контейнере; кнопка имеет ту же высоту, что и поле ввода, и выровнена по нижнему краю.
 - Предыдущие изменения компонента импорта не исправляли этот экран; они остаются отдельными.
 - Проверка сборкой Next.js и реальным браузером/телефоном после изменения не выполнялась.
+
+
+## Mobile navigation / burger menu
+- Added shared client component `frontend/src/components/mobile-nav.tsx` for compact mobile navigation.
+- Replaced the always-visible narrow-screen sidebar with a sticky top bar and burger control on all main app pages: dashboard, transactions, budgets, reports, AI advisor, and transaction import. Desktop sidebars remain visible from the `md` breakpoint.
+- Drawer slides in from the left with a dimmed backdrop; closes via close button, backdrop, Escape, or selecting a destination. Body scrolling is locked while open. Current route is highlighted; logout remains available inside the drawer.
+- Added subtle 180–220ms CSS keyframe animations and reduced-motion support in `frontend/src/app/globals.css`.
+- No backend or database changes. Build and device/browser visual testing have not yet been run.
