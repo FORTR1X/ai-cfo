@@ -100,14 +100,6 @@ def get_transactions(current_user: dict):
                 ) items ON items.transaction_id = t.id
                 WHERE t.type = 'expense'
                   AND t.amount > COALESCE(items.allocated, 0)
-                UNION ALL
-                SELECT t.type, t.amount, t.category, t.description, t.transaction_date
-                FROM public.transactions t
-                WHERE t.type = 'expense'
-                  AND NOT EXISTS (
-                      SELECT 1 FROM public.transaction_items i
-                      WHERE i.transaction_id = t.id
-                  )
                 ORDER BY 5
             """, (current_user["sub"],))
             rows = cur.fetchall()
