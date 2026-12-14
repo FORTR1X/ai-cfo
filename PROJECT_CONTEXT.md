@@ -449,3 +449,5 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - The picker panel uses a constrained responsive width, supports closing by tapping the backdrop, and exposes dialog semantics for assistive technology. On screens from Tailwind `sm` (640px) upward, the existing anchored popover behavior is retained.
 - Reports and AI Advisor use inline previous/next month controls and do not have a popup calendar.
 - No backend, API, or database changes. Build and real-device visual testing have not been run; verify on narrow phone widths (including around 320–375px) and desktop.
+
+- On short phone screens (for example landscape orientation), picker panels are additionally limited to the viewport height and scroll internally, so the calendar controls remain reachable.
