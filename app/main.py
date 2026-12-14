@@ -608,7 +608,7 @@ def purchase_trends(
                     date_trunc('month', t.transaction_date)::date AS month,
                     SUM(i.amount),
                     COUNT(DISTINCT t.id),
-                    SUM(i.quantity),
+                    SUM(i.quantity) FILTER (WHERE i.quantity IS NOT NULL AND i.unit IS NOT NULL),
                     SUM(i.amount) FILTER (WHERE i.quantity IS NOT NULL AND i.unit IS NOT NULL)
                       / NULLIF(SUM(i.quantity) FILTER (WHERE i.quantity IS NOT NULL AND i.unit IS NOT NULL), 0)
                 FROM public.transaction_items i
