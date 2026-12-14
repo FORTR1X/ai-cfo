@@ -1,7 +1,7 @@
 
 import json
 import os
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -621,6 +621,41 @@ def purchase_trends(
             """, (start_month, month_end))
             rows = cur.fetchall()
 
+            previous_index = current_month.year * 12 + current_month.month - 2
+            previous_month_start = date(previous_index // 12, previous_index % 12 + 1, 1)
+            current_period_end = today + timedelta(days=1)
+            previous_period_end = min(
+                next_month(previous_month_start),
+                previous_month_start + timedelta(days=today.day),
+            )
+            cur.execute("""
+                SELECT
+                    i.normalized_name,
+                    i.category,
+                    i.unit,
+                    COALESCE(SUM(i.amount) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ), 0),
+                    COALESCE(SUM(i.amount) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ), 0)
+                FROM public.transaction_items i
+                JOIN public.transactions t ON t.id = i.transaction_id
+                WHERE t.type = 'expense'
+                  AND (
+                    (t.transaction_date >= %s AND t.transaction_date < %s)
+                    OR
+                    (t.transaction_date >= %s AND t.transaction_date < %s)
+                  )
+                GROUP BY i.normalized_name, i.category, i.unit
+            """, (
+                current_month, current_period_end,
+                previous_month_start, previous_period_end,
+                current_month, current_period_end,
+                previous_month_start, previous_period_end,
+            ))
+            comparison_rows = cur.fetchall()
+
             cur.execute("""
                 SELECT
                     COALESCE(SUM(t.amount), 0),
@@ -674,10 +709,16 @@ def purchase_trends(
 
     previous_index = current_month.year * 12 + current_month.month - 2
     previous_month = date(previous_index // 12, previous_index % 12 + 1, 1)
+    comparison_map = {
+        (row[0], row[1], row[2]): (Decimal(row[3]), Decimal(row[4]))
+        for row in comparison_rows
+    }
     products = []
     for product in product_map.values():
-        current_amount = product["monthly"].get(current_month.isoformat(), Decimal("0"))
-        previous_amount = product["monthly"].get(previous_month.isoformat(), Decimal("0"))
+        comparison_key = (product["normalized_name"], product["category"], product["unit"])
+        current_amount, previous_amount = comparison_map.get(
+            comparison_key, (Decimal("0"), Decimal("0"))
+        )
         delta = current_amount - previous_amount
         delta_percent = (
             (delta / previous_amount * Decimal("100")).quantize(Decimal("0.1"))
@@ -708,6 +749,8 @@ def purchase_trends(
         "from_month": start_month,
         "to_month": current_month,
         "months": months,
+        "comparison_period": "month_to_date",
+        "comparison_through_day": today.day,
         "total_expenses": total_expenses,
         "itemized_amount": itemized_amount,
         "unallocated_amount": unallocated_amount,
