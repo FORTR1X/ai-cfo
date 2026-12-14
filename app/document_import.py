@@ -175,10 +175,10 @@ def preview_transaction_import(
         )
 
     # Remove card numbers and explicit security codes before sending OCR text to the AI provider.
-    safe_text = re.sub(r"(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d)", "[НОМЕР КАРТЫ СКРЫТ]", extracted_text)
+    safe_text = re.sub(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)", "[НОМЕР КАРТЫ СКРЫТ]", extracted_text)
     safe_text = re.sub(
-        r"(?i)\\b(CVV|CVC|PIN|ПИН|КОД ДОСТУПА)\\s*[:№-]?\\s*\\d{3,8}\\b",
-        r"\\1 [СКРЫТО]",
+        r"(?i)\b(CVV|CVC|PIN|ПИН|КОД ДОСТУПА)\s*[:№-]?\s*\d{3,8}\b",
+        r"\1 [СКРЫТО]",
         safe_text,
     )
 
