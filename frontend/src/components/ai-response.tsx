@@ -49,7 +49,7 @@ function metricTone(value: string, start: number, end: number): "positive" | "wa
 }
 
 function renderFinancialMetrics(value: string, keyPrefix: string): ReactNode[] {
-  const metricPattern = /[+−-]?\\s?\\d[\\d\\s\\u00a0]*(?:[.,]\\d+)?\\s?(?:₽|руб(?:\\.|лей|ля)?|евро|€|\\$|USD|EUR|RUB|%|процент(?:а|ов)?)(?![\\p{L}])/giu;
+  const metricPattern = /[+−-]?\s?\d[\d\s\u00a0]*(?:[.,]\d+)?\s?(?:₽|руб(?:\.|лей|ля)?|евро|€|\$|USD|EUR|RUB|%|процент(?:а|ов)?)(?![\p{L}])/giu;
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -79,7 +79,7 @@ function renderInline(value: string): ReactNode[] {
     if (part.startsWith("*") && part.endsWith("*")) {
       return <em key={index}>{part.slice(1, -1)}</em>;
     }
-    return part;
+    return renderFinancialMetrics(part, String(index));
   });
 }
 
