@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, apiUpload, type TransactionItemInput } from "@/lib/api";
 import { formatMoney } from "@/lib/currency";
@@ -69,6 +69,38 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [result, setResult] = useState("");
   const [activeDatePicker, setActiveDatePicker] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (activeDatePicker === null) return;
+
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const previous = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+
+    return () => {
+      body.style.position = previous.position;
+      body.style.top = previous.top;
+      body.style.left = previous.left;
+      body.style.right = previous.right;
+      body.style.width = previous.width;
+      body.style.overflow = previous.overflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [activeDatePicker]);
   // Deterministic initial values keep server prerender and first client render identical.
   // The actual current month is set when the user opens a date picker.
   const [calendarYear, setCalendarYear] = useState(2000);
@@ -409,7 +441,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                       </button>
 
                       {activeDatePicker === index && (
-                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:contents" onClick={() => setActiveDatePicker(null)}><div role="dialog" aria-modal="true" aria-label="Выбор даты операции" onClick={(event) => event.stopPropagation()} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:left-0 sm:top-full sm:z-50 sm:mt-2 sm:w-72 sm:max-w-none">
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 sm:contents" onClick={() => setActiveDatePicker(null)}><div role="dialog" aria-modal="true" aria-label="Выбор даты операции" onClick={(event) => event.stopPropagation()} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:left-0 sm:top-full sm:z-50 sm:mt-2 sm:w-72 sm:max-w-none">
                           <div className="mb-4 flex items-center justify-between">
                             <button
                               type="button"
