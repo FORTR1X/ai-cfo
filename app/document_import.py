@@ -247,10 +247,10 @@ def preview_transaction_import(
                         """
                         SELECT EXISTS (
                             SELECT 1 FROM public.transactions
-                            WHERE type = %s AND amount = %s AND transaction_date = %s
+                            WHERE user_id = %s AND type = %s AND amount = %s AND transaction_date = %s
                         )
                         """,
-                        (item.type, item.amount, item.transaction_date),
+                        (current_user["sub"], item.type, item.amount, item.transaction_date),
                     )
                     duplicate = bool(cur.fetchone()[0])
 
@@ -321,15 +321,20 @@ def confirm_transaction_import(
                     """
                     SELECT EXISTS (
                         SELECT 1 FROM public.transactions
-                        WHERE type = %s AND amount = %s AND transaction_date = %s
+                        WHERE user_id = %s AND type = %s AND amount = %s AND transaction_date = %s
                     )
                     """,
-                    (item.type, item.amount, item.transaction_date),
+                    (current_user["sub"], item.type, item.amount, item.transaction_date),
                 )
                 duplicate = bool(cur.fetchone()[0])
                 if duplicate and not request.allow_possible_duplicates:
-                    skipped_duplicates += 1
-                    continue
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            "Операция похожа на уже существующую (совпадают тип, сумма и дата). "
+                            "Если это отдельный платёж, включи подтверждение повторного сохранения и повтори."
+                        ),
+                    )
 
                 description_parts = [part for part in [item.merchant, item.description, item.payment_method] if part]
                 description = " · ".join(description_parts)[:500]
