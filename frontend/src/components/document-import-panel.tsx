@@ -409,7 +409,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                       </button>
 
                       {activeDatePicker === index && (
-                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:contents" onClick={() => setActiveDatePicker(null)}><div role="dialog" aria-modal="true" aria-label="Выбор даты операции" onClick={(event) => event.stopPropagation()} className="relative w-full max-w-[340px] rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:left-0 sm:top-full sm:z-50 sm:mt-2 sm:w-72 sm:max-w-none">
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:contents" onClick={() => setActiveDatePicker(null)}><div role="dialog" aria-modal="true" aria-label="Выбор даты операции" onClick={(event) => event.stopPropagation()} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:left-0 sm:top-full sm:z-50 sm:mt-2 sm:w-72 sm:max-w-none">
                           <div className="mb-4 flex items-center justify-between">
                             <button
                               type="button"
