@@ -252,7 +252,7 @@ export default function BudgetsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
             <label className="flex items-center gap-2 text-sm text-slate-400">
               <span>Валюта</span>
               <select value={currency} onChange={(event) => setCurrency(event.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none transition hover:border-emerald-400 focus:border-emerald-400" aria-label="Выбор валюты">
@@ -384,7 +384,7 @@ export default function BudgetsPage() {
                   className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-emerald-400"
                 />
               </label>
-              <div className="flex flex-wrap gap-3 sm:col-span-2">
+              <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
                 <button
                   type="submit"
                   disabled={saving}
