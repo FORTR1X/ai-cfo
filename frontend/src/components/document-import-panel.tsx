@@ -260,10 +260,15 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
 
           <div className="space-y-4">
             {candidates.map((item, index) => {
-              const blocked =
+              const needsReview =
+                !item.type ||
+                !item.amount ||
+                item.amount <= 0 ||
+                !item.transaction_date ||
+                !item.category?.trim() ||
                 item.status !== "completed" ||
                 item.is_transfer ||
-                !item.currency_matches_app;
+                item.currency !== currency;
               return (
                 <article key={index} className="rounded-xl border border-slate-700 bg-slate-950/70 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -285,7 +290,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                           Возможный дубликат
                         </span>
                       )}
-                      {blocked && (
+                      {needsReview && (
                         <span className="rounded-full bg-rose-950 px-2.5 py-1 text-rose-300">
                           Требует проверки
                         </span>
