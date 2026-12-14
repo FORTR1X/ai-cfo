@@ -167,7 +167,7 @@ export default function AIAdvisorPage() {
         <button type="button" onClick={logout} className="mt-6 w-full rounded-xl border border-slate-800 px-4 py-3 text-left text-sm text-slate-400 hover:bg-slate-900">Выйти из аккаунта</button>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col p-6 md:p-10">
+      <section className="flex min-w-0 flex-1 flex-col p-3 sm:p-6 md:p-10">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div><p className="text-sm text-slate-400">Персональный финансовый анализ</p><h1 className="mt-1 text-3xl font-bold">AI-советник</h1><p className="mt-2 text-sm text-slate-500">Задавайте вопросы о доходах, расходах и бюджетах.</p></div>
           <div className="flex flex-wrap items-center gap-3">
@@ -188,8 +188,8 @@ export default function AIAdvisorPage() {
             {loading && <div className="flex justify-start"><div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm text-slate-400">AI анализирует данные и готовит ответ...</div></div>}
             {error && <div role="alert" className="rounded-xl border border-rose-900 bg-rose-950/30 p-4 text-sm text-rose-300">{error}<button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last?.role === "user") void sendMessage(last.content, last.id); }} className="ml-3 underline">Повторить</button></div>}
           </div>
-          <form onSubmit={handleSubmit} className="border-t border-slate-800 p-4">
-            <div className="flex items-end gap-3"><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder="Например: почему в этом месяце расходы выросли?" disabled={loading || historyLoading || !month} className="min-h-12 flex-1 resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-emerald-400 disabled:opacity-50" /><button type="submit" disabled={loading || historyLoading || !input.trim() || !month} className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">Отправить</button></div>
+          <form onSubmit={handleSubmit} className="border-t border-slate-800 p-3 sm:p-4">
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end sm:gap-3"><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder="Например: почему в этом месяце расходы выросли?" disabled={loading || historyLoading || !month} className="min-h-24 w-full min-w-0 flex-1 resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-emerald-400 disabled:opacity-50 sm:min-h-12" /><button type="submit" disabled={loading || historyLoading || !input.trim() || !month} className="w-full shrink-0 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Отправить</button></div>
             <p className="mt-2 text-xs text-slate-600">Не отправляйте пароли, банковские реквизиты и другие секретные данные.</p>
           </form>
         </div>
