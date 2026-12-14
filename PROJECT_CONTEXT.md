@@ -442,3 +442,10 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - При переключении месяца раскрытая категория и загруженные детали сбрасываются. Ошибки загрузки отображаются внутри раскрытого блока; `AUTH_REQUIRED` перенаправляет на вход.
 - Изменён `frontend/src/app/page.tsx`; backend и база данных не менялись.
 - Сборка Next.js и проверка в браузере/на мобильном устройстве после изменения не выполнялись.
+
+
+## Mobile-friendly date and month pickers
+- On narrow screens, the month selectors on Dashboard and Budgets, the transaction date picker, and the receipt-import date picker open as centered overlays with a dimmed backdrop rather than being anchored to the triggering control. This prevents the popup from being clipped by the viewport or overflowing the phone screen.
+- The picker panel uses a constrained responsive width, supports closing by tapping the backdrop, and exposes dialog semantics for assistive technology. On screens from Tailwind `sm` (640px) upward, the existing anchored popover behavior is retained.
+- Reports and AI Advisor use inline previous/next month controls and do not have a popup calendar.
+- No backend, API, or database changes. Build and real-device visual testing have not been run; verify on narrow phone widths (including around 320–375px) and desktop.
