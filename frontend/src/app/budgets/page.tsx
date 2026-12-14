@@ -36,7 +36,7 @@ export default function BudgetsPage() {
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   useEffect(() => {
-    if (calendarOpen) return;
+    if (!calendarOpen) return;
 
     const scrollY = window.scrollY;
     const body = document.body;
