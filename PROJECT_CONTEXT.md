@@ -420,3 +420,11 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - Main app pages now switch to the desktop side-by-side layout at `lg`, so tablet widths keep the full content width instead of reserving 16rem for a sidebar. Transaction import also uses the shared responsive navigation.
 - Highlighted AI Advisor as a product feature without making it look selected when inactive: subtle violet treatment, sparkle glyph and small AI tag. When active, it uses a brighter violet/fuchsia gradient, soft glow and restrained sparkle/status-dot animation. Other active sections retain the emerald selected state.
 - Added reduced-motion handling for the AI navigation animations. No backend/database changes. Build and tablet/browser visual tests have not yet been run.
+
+
+## Mobile alignment of primary actions
+- На странице «Операции» верхняя группа действий (валюта, импорт и «Добавить операцию») на узких экранах занимает доступную ширину и выравнивается вправо; на больших экранах сохраняется компактная ширина группы.
+- В форме операции кнопки «Сохранить» и «Отмена» выровнены по правому краю.
+- На странице «Бюджеты» группа выбора валюты/месяца и кнопка создания бюджета выравниваются вправо на мобильных экранах; кнопки «Сохранить бюджет» и «Отмена» также находятся справа.
+- В панели импорта кнопка подтверждения импорта выровнена вправо и получила минимальную высоту 44px для удобного нажатия.
+- Изменения затрагивают только адаптивное расположение и размеры интерактивных целей; бизнес-логика не менялась. Сборка Next.js и проверка на реальном устройстве после изменения не выполнялись.
