@@ -7,7 +7,6 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-import numpy as np
 import pypdfium2 as pdfium
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from openai import OpenAIError
@@ -63,6 +62,14 @@ def _get_ocr_engine():
 
 
 def _ocr_image(image: Image.Image) -> str:
+    try:
+        import numpy as np
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="NumPy не установлен. Создайте окружение на Python 3.13 и выполните pip install -r requirements.txt.",
+        ) from exc
+
     engine = _get_ocr_engine()
     try:
         results = engine.predict(np.asarray(image.convert("RGB")))
