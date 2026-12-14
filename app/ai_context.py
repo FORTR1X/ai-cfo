@@ -98,19 +98,23 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                     ),
                     SUM(i.quantity) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                          AND i.quantity IS NOT NULL AND i.unit IS NOT NULL
                     ),
                     SUM(i.quantity) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                          AND i.quantity IS NOT NULL AND i.unit IS NOT NULL
                     ),
                     SUM(i.amount) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
                     ) / NULLIF(SUM(i.quantity) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                          AND i.quantity IS NOT NULL AND i.unit IS NOT NULL
                     ), 0),
                     SUM(i.amount) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
                     ) / NULLIF(SUM(i.quantity) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                          AND i.quantity IS NOT NULL AND i.unit IS NOT NULL
                     ), 0)
                 FROM public.transaction_items i
                 JOIN public.transactions t ON t.id = i.transaction_id
