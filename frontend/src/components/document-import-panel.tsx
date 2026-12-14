@@ -22,6 +22,11 @@ type ImportCandidate = {
   items_total: number;
   unallocated_amount: number | null;
   possible_duplicate: boolean;
+  possible_duplicate_id: string | null;
+  possible_duplicate_category: string | null;
+  possible_duplicate_description: string | null;
+  possible_duplicate_has_items: boolean;
+  attach_to_transaction_id: string | null;
   currency_matches_app: boolean;
   ready_to_save: boolean;
   included: boolean;
@@ -160,8 +165,12 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
       setError(`Операция ${candidates.indexOf(item) + 1} не готова к сохранению: ${reasons.join(", ")}.`);
       return;
     }
-    if (!allowDuplicates && selected.some((item) => item.possible_duplicate)) {
-      setError("Среди отмеченных операций есть возможный дубликат. Проверь его и включи подтверждение повторного сохранения ниже, если это действительно отдельная операция.");
+    if (selected.some((item) => item.attach_to_transaction_id && item.items.length === 0)) {
+      setError("Для привязки чека к существующей операции нужны товарные позиции.");
+      return;
+    }
+    if (!allowDuplicates && selected.some((item) => item.possible_duplicate && !item.attach_to_transaction_id)) {
+      setError("Среди отмеченных операций есть возможный дубликат. Привяжи чек к найденной операции или включи подтверждение повторного сохранения, если это отдельная покупка.");
       return;
     }
 
@@ -170,6 +179,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
     try {
       const response = await apiFetch<{
         saved_count: number;
+        attached_count: number;
         skipped_duplicates: number;
       }>("/transactions/import/confirm", {
         method: "POST",
@@ -180,7 +190,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
         }),
       });
       setResult(
-        `Сохранено операций: ${response.saved_count}. Пропущено возможных дубликатов: ${response.skipped_duplicates}.`
+        `Добавлено новых операций: ${response.saved_count}. Детализация прикреплена к существующим: ${response.attached_count}. Пропущено дубликатов: ${response.skipped_duplicates}.`
       );
       setCandidates([]);
       setFile(null);
@@ -581,6 +591,21 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                         </div>
                       )}
                     </div>
+                  )}
+
+                  {item.possible_duplicate && item.possible_duplicate_id && item.type === "expense" && item.items.length > 0 && !item.possible_duplicate_has_items && (
+                    <label className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-800/60 bg-emerald-950/20 p-3 text-xs leading-5 text-emerald-200">
+                      <input
+                        type="checkbox"
+                        checked={item.attach_to_transaction_id === item.possible_duplicate_id}
+                        onChange={(event) => updateCandidate(index, { attach_to_transaction_id: event.target.checked ? item.possible_duplicate_id : null })}
+                        className="mt-0.5 accent-emerald-400"
+                      />
+                      <span>
+                        **Добавить товары к существующей операции** — {item.possible_duplicate_category || "Расход"} · {item.possible_duplicate_description || "совпадают дата и сумма"}.
+                        Это обновит детализацию найденной покупки, не создавая второй расход.
+                      </span>
+                    </label>
                   )}
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
