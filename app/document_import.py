@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.ai_service import ask_ai
 from app.auth import get_current_user
 from app.database import get_connection
+from app.models import TransactionItem
 
 
 router = APIRouter()
@@ -35,6 +36,7 @@ class ImportedTransaction(BaseModel):
     confidence: Literal["high", "medium", "low"] = "low"
     notes: list[str] = Field(default_factory=list)
     is_transfer: bool = False
+    items: list[TransactionItem] = Field(default_factory=list, max_length=100)
 
 
 class ConfirmImportRequest(BaseModel):
@@ -202,7 +204,9 @@ def preview_transaction_import(
         '"category":"краткая категория на русском|null","merchant":"название|null",'
         '"description":"краткое описание","payment_method":"способ оплаты|null",'
         '"status":"completed|pending|cancelled|unknown","confidence":"high|medium|low",'
-        '"notes":["заметки"],"is_transfer":false}]}. '
+        '"notes":["заметки"],"is_transfer":false,"items":[{"name":"название как в чеке",'
+        '"normalized_name":"короткое общее название товара","category":"категория товара",'
+        '"quantity":number|null,"unit_price":number|null,"amount":number}]}]}. '
         "Правила: извлекай только реальные операции, не балансы, доступные остатки, лимиты и итоги выписки. "
         "Не путай сумму операции с балансом до/после операции. "
         "Для покупок/списаний ставь expense, для поступлений income. "
@@ -212,7 +216,16 @@ def preview_transaction_import(
         "Сохраняй валюту именно из документа; не конвертируй. "
         "Если найдено несколько операций, верни каждую отдельно. "
         "Не включай номера карт, CVV, PIN, пароли и иные секреты. "
-        "Максимум 50 операций. Для каждой операции укажи уровень уверенности.\n\n"
+        "Если документ является подробным кассовым чеком, извлеки все явно указанные товарные позиции в items. "
+        "Для каждой позиции сохрани название из чека, короткое нормализованное название для объединения повторных покупок, "
+        "категорию товара (например Продукты питания, Алкоголь, Табачные изделия, Бытовые товары), "
+        "количество и цену за единицу, если они явно указаны, и фактически оплаченную сумму позиции. "
+        "Не добавляй в items подытоги, оплату, сдачу, налоги или сумму чека как отдельные товары. "
+        "Скидки учитывай в фактически оплаченной сумме позиции, если это возможно. "
+        "Если товарные строки отсутствуют или их нельзя уверенно прочитать, верни items=[]; никогда не выдумывай товары. "
+        "Сумма items не должна превышать общую сумму операции; если часть чека не распознана, оставь её нераспределённой. "
+        "Для банковских выписок обычно возвращай items=[]. Максимум 50 операций и 100 товарных позиций на операцию. "
+        "Для каждой операции укажи уровень уверенности.\n\n"
         f"Валюта приложения сейчас: {currency}. "
         "Если валюта документа отличается, всё равно укажи исходную валюту.\n\n"
         f"Текст документа:\n{safe_text[:30000]}"
@@ -261,6 +274,11 @@ def preview_transaction_import(
                     "currency": item_currency,
                     "possible_duplicate": duplicate,
                     "currency_matches_app": item_currency == currency,
+                    "items_total": sum((entry.amount for entry in item.items), Decimal("0")),
+                    "unallocated_amount": (
+                        max(Decimal("0"), item.amount - sum((entry.amount for entry in item.items), Decimal("0")))
+                        if item.amount is not None else None
+                    ),
                     "ready_to_save": (
                         item.type is not None
                         and item.amount is not None
@@ -310,6 +328,12 @@ def confirm_transaction_import(
                 status_code=422,
                 detail="Валюта операции не совпадает с валютой приложения. Конвертация не выполняется.",
             )
+        allocated = sum((entry.amount for entry in item.items), Decimal("0"))
+        if allocated > item.amount:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Сумма товарных позиций ({allocated}) превышает сумму операции ({item.amount}).",
+            )
         valid.append(item)
 
     saved_ids: list[str] = []
@@ -354,7 +378,19 @@ def confirm_transaction_import(
                         item.transaction_date,
                     ),
                 )
-                saved_ids.append(str(cur.fetchone()[0]))
+                transaction_id = cur.fetchone()[0]
+                for entry in item.items:
+                    name = entry.name.strip()
+                    normalized_name = (entry.normalized_name or name.casefold()).strip()
+                    cur.execute("""
+                        INSERT INTO public.transaction_items
+                            (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    """, (
+                        transaction_id, current_user["sub"], name[:160], normalized_name[:160],
+                        entry.category.strip()[:100], entry.quantity, entry.unit_price, entry.amount,
+                    ))
+                saved_ids.append(str(transaction_id))
 
     return {
         "status": "success",
