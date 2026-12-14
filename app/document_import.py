@@ -393,7 +393,7 @@ def confirm_transaction_import(
                         """, (
                             item.attach_to_transaction_id, current_user["sub"],
                             entry.name.strip()[:160],
-                            (entry.normalized_name or entry.name.casefold()).strip()[:160],
+                            (entry.normalized_name.strip() if entry.normalized_name and entry.normalized_name.strip() else entry.name.casefold())[:160],
                             entry.category.strip()[:100], entry.quantity, unit_price, entry.amount,
                         ))
                     attached_ids.append(str(item.attach_to_transaction_id))
