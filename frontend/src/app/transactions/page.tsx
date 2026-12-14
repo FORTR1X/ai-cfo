@@ -328,6 +328,8 @@ export default function TransactionsPage() {
     }
   };
 
+  const allocatedItemsTotal = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+
   const totalIncome = transactions
     .filter((t) => t.type === "income")
     .reduce((sum, t) => sum + Number(t.amount), 0);
@@ -529,9 +531,9 @@ export default function TransactionsPage() {
                         </div>
                       ))}
                       <div className="flex flex-wrap justify-between gap-2 border-t border-slate-800 pt-3 text-sm">
-                        <span className="text-slate-400">Распределено: {formatMoney(allocated, currency)}</span>
-                        <span className={allocated > form.amount ? "text-rose-300" : "text-slate-300"}>
-                          Не распределено: {formatMoney(Math.max(0, form.amount - allocated), currency)}
+                        <span className="text-slate-400">Распределено: {formatMoney(allocatedItemsTotal, currency)}</span>
+                        <span className={allocatedItemsTotal > form.amount ? "text-rose-300" : "text-slate-300"}>
+                          Не распределено: {formatMoney(Math.max(0, form.amount - allocatedItemsTotal), currency)}
                         </span>
                       </div>
                     </div>
