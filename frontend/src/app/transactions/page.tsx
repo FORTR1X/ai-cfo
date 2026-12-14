@@ -405,7 +405,7 @@ export default function TransactionsPage() {
             <h1 className="text-3xl font-semibold tracking-tight">Операции</h1>
             <p className="mt-2 text-sm text-slate-400">Управление доходами и расходами</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
             <label className="flex items-center gap-2 text-sm text-slate-400">
               <span>Валюта</span>
               <select value={currency} onChange={(event) => setCurrency(event.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none transition hover:border-emerald-400 focus:border-emerald-400" aria-label="Выбор валюты">
@@ -553,7 +553,7 @@ export default function TransactionsPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-3 sm:col-span-2">
+              <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
                 <button type="submit" disabled={saving} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50">
                   {saving ? "Сохраняю..." : "Сохранить"}
                 </button>
