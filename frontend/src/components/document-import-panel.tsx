@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, apiUpload } from "@/lib/api";
+import { apiFetch, apiUpload, type TransactionItemInput } from "@/lib/api";
 import { formatMoney } from "@/lib/currency";
 
 type ImportCandidate = {
@@ -18,6 +18,9 @@ type ImportCandidate = {
   confidence: "high" | "medium" | "low";
   notes: string[];
   is_transfer: boolean;
+  items: TransactionItemInput[];
+  items_total: number;
+  unallocated_amount: number | null;
   possible_duplicate: boolean;
   currency_matches_app: boolean;
   ready_to_save: boolean;
@@ -70,6 +73,13 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
     setCandidates((current) =>
       current.map((item, i) => (i === index ? { ...item, ...patch } : item))
     );
+  };
+
+  const updateCandidateItem = (index: number, itemIndex: number, patch: Partial<TransactionItemInput>) => {
+    setCandidates((current) => current.map((item, i) => i === index ? {
+      ...item,
+      items: item.items.map((entry, j) => j === itemIndex ? { ...entry, ...patch } : entry),
+    } : item));
   };
 
   const handlePreview = async () => {
@@ -130,7 +140,9 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
         !item.category?.trim() ||
         item.status !== "completed" ||
         item.is_transfer ||
-        item.currency !== currency
+        item.currency !== currency ||
+        item.items.reduce((sum, entry) => sum + Number(entry.amount || 0), 0) > (item.amount ?? 0) + 0.000001 ||
+        item.items.some((entry) => !entry.name.trim() || !entry.category.trim() || !Number.isFinite(Number(entry.amount)) || Number(entry.amount) <= 0)
     );
     if (invalidIndex !== -1) {
       const item = selected[invalidIndex];
@@ -142,6 +154,8 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
         item.status !== "completed" ? "статус не «Завершена»" : "",
         item.is_transfer ? "это внутренний перевод" : "",
         item.currency !== currency ? "валюта не совпадает с валютой приложения" : "",
+        item.items.reduce((sum, entry) => sum + Number(entry.amount || 0), 0) > (item.amount ?? 0) + 0.000001 ? "сумма товаров превышает сумму операции" : "",
+        item.items.some((entry) => !entry.name.trim() || !entry.category.trim() || Number(entry.amount) <= 0) ? "проверь товарные позиции" : "",
       ].filter(Boolean);
       setError(`Операция ${candidates.indexOf(item) + 1} не готова к сохранению: ${reasons.join(", ")}.`);
       return;
@@ -268,7 +282,10 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                 !item.category?.trim() ||
                 item.status !== "completed" ||
                 item.is_transfer ||
-                item.currency !== currency;
+                item.currency !== currency ||
+                item.items.reduce((sum, entry) => sum + Number(entry.amount || 0), 0) > (item.amount ?? 0) + 0.000001;
+              const itemTotal = item.items.reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+              const unallocated = Math.max(0, (item.amount ?? 0) - itemTotal);
               return (
                 <article key={index} className="rounded-xl border border-slate-700 bg-slate-950/70 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -512,6 +529,55 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                       />
                     </label>
                   </div>
+
+                  {item.type === "expense" && (
+                    <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-medium text-slate-200">Товары в покупке</p>
+                          <p className="mt-1 text-xs text-slate-500">Если чек без товарных строк, оставь список пустым.</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => updateCandidate(index, { items: [...item.items, { name: "", normalized_name: "", category: item.category || "Продукты питания", quantity: null, unit_price: null, amount: 0 }] })}
+                          className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                        >
+                          + Добавить товар
+                        </button>
+                      </div>
+                      {item.items.length > 0 && (
+                        <div className="mt-3 space-y-2">
+                          {item.items.map((entry, itemIndex) => (
+                            <div key={itemIndex} className="grid gap-2 rounded-lg border border-slate-800 p-2 sm:grid-cols-4">
+                              <label className="text-xs text-slate-400">
+                                Товар
+                                <input value={entry.name} onChange={(event) => updateCandidateItem(index, itemIndex, { name: event.target.value, normalized_name: event.target.value.trim().toLocaleLowerCase("ru-RU") })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
+                              </label>
+                              <label className="text-xs text-slate-400">
+                                Категория товара
+                                <input value={entry.category} onChange={(event) => updateCandidateItem(index, itemIndex, { category: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
+                              </label>
+                              <label className="text-xs text-slate-400">
+                                Количество
+                                <input type="number" min="0.001" step="0.001" value={entry.quantity ?? ""} onChange={(event) => updateCandidateItem(index, itemIndex, { quantity: event.target.value ? Number(event.target.value) : null })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
+                              </label>
+                              <div className="flex items-end gap-2">
+                                <label className="min-w-0 flex-1 text-xs text-slate-400">
+                                  Сумма
+                                  <input type="number" min="0.01" step="0.01" value={entry.amount || ""} onChange={(event) => updateCandidateItem(index, itemIndex, { amount: Number(event.target.value) || 0 })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
+                                </label>
+                                <button type="button" onClick={() => updateCandidate(index, { items: item.items.filter((_, j) => j !== itemIndex) })} className="rounded-lg border border-rose-900/70 px-3 py-2 text-sm text-rose-300" aria-label="Удалить товар">×</button>
+                              </div>
+                            </div>
+                          ))}
+                          <div className="flex flex-wrap justify-between gap-2 border-t border-slate-800 pt-2 text-xs">
+                            <span className="text-slate-400">Распределено: {formatMoney(itemTotal, currency)}</span>
+                            <span className={itemTotal > (item.amount ?? 0) ? "text-rose-300" : "text-slate-300"}>Не распределено: {formatMoney(unallocated, currency)}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <span>
