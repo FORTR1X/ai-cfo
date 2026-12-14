@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import MobileNav from "@/components/mobile-nav";
 import { useRouter } from "next/navigation";
 import DocumentImportPanel from "@/components/document-import-panel";
 import { useCurrency } from "@/lib/currency";
@@ -17,7 +18,9 @@ export default function TransactionImportPage() {
   }, [router]);
 
   return (
-    <main className="min-h-screen bg-slate-950 px-5 py-8 text-white sm:px-8">
+    <main className="min-h-screen bg-slate-950 text-white">
+      <MobileNav />
+      <div className="px-5 py-8 sm:px-8">
       <div className="mx-auto max-w-5xl">
         <Link
           href="/transactions"
@@ -32,6 +35,7 @@ export default function TransactionImportPage() {
           </p>
         </header>
         <DocumentImportPanel currency={currency} />
+      </div>
       </div>
     </main>
   );
