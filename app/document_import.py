@@ -440,7 +440,7 @@ def confirm_transaction_import(
                 transaction_id = cur.fetchone()[0]
                 for entry in item.items:
                     name = entry.name.strip()
-                    normalized_name = (entry.normalized_name or name.casefold()).strip()
+                    normalized_name = (entry.normalized_name.strip() if entry.normalized_name and entry.normalized_name.strip() else name.casefold())
                     unit_price = (
                         (entry.amount / entry.quantity).quantize(Decimal("0.01"))
                         if entry.quantity else entry.unit_price
