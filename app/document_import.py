@@ -208,7 +208,7 @@ def preview_transaction_import(
         '"status":"completed|pending|cancelled|unknown","confidence":"high|medium|low",'
         '"notes":["заметки"],"is_transfer":false,"items":[{"name":"название как в чеке",'
         '"normalized_name":"короткое общее название товара","category":"категория товара",'
-        '"quantity":number|null,"unit_price":number|null,"amount":number}]}]}. '
+        '"unit":"шт|кг|г|л|мл|упак|null","quantity":number|null,"unit_price":number|null,"amount":number}]}]}. '
         "Правила: извлекай только реальные операции, не балансы, доступные остатки, лимиты и итоги выписки. "
         "Не путай сумму операции с балансом до/после операции. "
         "Для покупок/списаний ставь expense, для поступлений income. "
@@ -221,7 +221,8 @@ def preview_transaction_import(
         "Если документ является подробным кассовым чеком, извлеки все явно указанные товарные позиции в items. "
         "Для каждой позиции сохрани название из чека, короткое нормализованное название для объединения повторных покупок, "
         "категорию товара из короткого стабильного набора: Продукты, Алкоголь, Табак, Бытовые товары или Прочее. "
-        "количество и цену за единицу, если они явно указаны, и фактически оплаченную сумму позиции. "
+        "единицу измерения (шт, кг, г, л, мл или упак) и количество, если они указаны, "
+        "цену за единицу, если она указана, и фактически оплаченную сумму позиции. "
         "Не добавляй в items подытоги, оплату, сдачу, налоги или сумму чека как отдельные товары. "
         "Скидки учитывай в фактически оплаченной сумме позиции, если это возможно. "
         "Если товарные строки отсутствуют или их нельзя уверенно прочитать, верни items=[]; никогда не выдумывай товары. "
@@ -389,13 +390,13 @@ def confirm_transaction_import(
                         )
                         cur.execute("""
                             INSERT INTO public.transaction_items
-                                (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                (transaction_id, user_id, name, normalized_name, category, unit, quantity, unit_price, amount)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """, (
                             item.attach_to_transaction_id, current_user["sub"],
                             entry.name.strip()[:160],
                             (entry.normalized_name.strip() if entry.normalized_name and entry.normalized_name.strip() else entry.name.casefold())[:160],
-                            entry.category.strip()[:100], entry.quantity, unit_price, entry.amount,
+                            entry.category.strip()[:100], entry.unit.strip()[:20] if entry.unit and entry.unit.strip() else None, entry.quantity, unit_price, entry.amount,
                         ))
                     attached_ids.append(str(item.attach_to_transaction_id))
                     continue
@@ -451,7 +452,7 @@ def confirm_transaction_import(
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """, (
                         transaction_id, current_user["sub"], name[:160], normalized_name[:160],
-                        entry.category.strip()[:100], entry.quantity, unit_price, entry.amount,
+                        entry.category.strip()[:100], entry.unit.strip()[:20] if entry.unit and entry.unit.strip() else None, entry.quantity, unit_price, entry.amount,
                     ))
                 saved_ids.append(str(transaction_id))
 
