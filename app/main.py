@@ -135,9 +135,10 @@ def save_transaction_items(cur, transaction_id, user_id, items):
     for item in items:
         name = item.name.strip()
         normalized_name = (item.normalized_name.strip() if item.normalized_name and item.normalized_name.strip() else name.casefold())
-        unit_price = item.unit_price
-        if unit_price is None and item.quantity:
-            unit_price = (item.amount / item.quantity).quantize(Decimal("0.01"))
+        unit_price = (
+            (item.amount / item.quantity).quantize(Decimal("0.01"))
+            if item.quantity else item.unit_price
+        )
         cur.execute("""
             INSERT INTO public.transaction_items
                 (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
