@@ -271,8 +271,8 @@ export default function TransactionsPage() {
       return;
     }
     const validItems = items.filter((item) => item.name.trim() || item.category.trim() || item.amount > 0);
-    if (validItems.some((item) => !item.name.trim() || !item.category.trim() || !Number.isFinite(item.amount) || item.amount <= 0)) {
-      setError("Заполни название, категорию и сумму каждой добавленной товарной позиции.");
+    if (validItems.some((item) => !item.name.trim() || !item.category.trim() || !Number.isFinite(item.amount) || item.amount <= 0 || (item.quantity != null && item.quantity <= 0))) {
+      setError("Заполни название, категорию, сумму и проверь количество каждой добавленной товарной позиции.");
       return;
     }
     const allocated = validItems.reduce((sum, item) => sum + item.amount, 0);
