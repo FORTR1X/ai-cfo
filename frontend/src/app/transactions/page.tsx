@@ -508,33 +508,36 @@ export default function TransactionsPage() {
                   {items.length > 0 && (
                     <div className="mt-4 space-y-3">
                       {items.map((item, index) => (
-                        <div key={index} className="grid gap-2 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 lg:grid-cols-7">
-                          <label className="text-xs text-slate-400 lg:col-span-2">
-                            Товар
-                            <input value={item.name} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, name: e.target.value, normalized_name: e.target.value.trim().toLocaleLowerCase("ru-RU") } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Например, молоко" />
+                        <div
+                          key={index}
+                          className="grid min-w-0 grid-cols-1 items-start gap-3 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+                        >
+                          <label className="flex min-w-0 flex-col text-xs text-slate-400">
+                            <span className="mb-1 flex h-8 items-center whitespace-nowrap leading-none">Товар</span>
+                            <input value={item.name} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, name: e.target.value, normalized_name: e.target.value.trim().toLocaleLowerCase("ru-RU") } : entry))} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Например, молоко" />
                           </label>
-                          <label className="text-xs text-slate-400">
-                            Общее название для аналитики
-                            <input value={item.normalized_name ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, normalized_name: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Молоко" />
+                          <label className="flex min-w-0 flex-col text-xs text-slate-400">
+                            <span title="Общее название для аналитики" className="mb-1 flex h-8 items-center whitespace-nowrap leading-none">Название для аналитики</span>
+                            <input value={item.normalized_name ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, normalized_name: e.target.value } : entry))} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Молоко" />
                           </label>
-                          <label className="text-xs text-slate-400">
-                            Категория
-                            <input value={item.category} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, category: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Продукты" />
+                          <label className="flex min-w-0 flex-col text-xs text-slate-400">
+                            <span className="mb-1 flex h-8 items-center whitespace-nowrap leading-none">Категория</span>
+                            <input value={item.category} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, category: e.target.value } : entry))} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Продукты" />
                           </label>
-                          <label className="text-xs text-slate-400">
-                            Ед. изм.
-                            <input value={item.unit ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, unit: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="шт / л / кг" />
+                          <label className="flex min-w-0 flex-col text-xs text-slate-400">
+                            <span className="mb-1 flex h-8 items-center whitespace-nowrap leading-none">Ед. изм.</span>
+                            <input value={item.unit ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, unit: e.target.value } : entry))} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="шт / л / кг" />
                           </label>
-                          <label className="text-xs text-slate-400">
-                            Количество
-                            <input type="number" min="0.001" step="0.001" value={item.quantity ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, quantity: e.target.value ? Number(e.target.value) : null } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Необязательно" />
+                          <label className="flex min-w-0 flex-col text-xs text-slate-400">
+                            <span className="mb-1 flex h-8 items-center whitespace-nowrap leading-none">Количество</span>
+                            <input type="number" min="0.001" step="0.001" value={item.quantity ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, quantity: e.target.value ? Number(e.target.value) : null } : entry))} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Необязательно" />
                           </label>
-                          <div className="flex items-end gap-2">
-                            <label className="min-w-0 flex-1 text-xs text-slate-400">
-                              Сумма
-                              <input type="number" min="0.01" step="0.01" value={item.amount || ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, amount: Number(e.target.value) || 0 } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" />
+                          <div className="flex min-w-0 items-end gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-1">
+                            <label className="flex min-w-0 flex-1 flex-col text-xs text-slate-400">
+                              <span className="mb-1 flex h-8 items-center whitespace-nowrap leading-none">Сумма</span>
+                              <input type="number" min="0.01" step="0.01" value={item.amount || ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, amount: Number(e.target.value) || 0 } : entry))} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" />
                             </label>
-                            <button type="button" onClick={() => setItems((current) => current.filter((_, i) => i !== index))} className="mb-0.5 rounded-lg border border-rose-900/70 px-3 py-2.5 text-xs text-rose-300 hover:bg-rose-950/40" aria-label="Удалить товар">×</button>
+                            <button type="button" onClick={() => setItems((current) => current.filter((_, i) => i !== index))} className="mb-0.5 flex h-[42px] w-10 shrink-0 items-center justify-center rounded-lg border border-rose-900/70 text-sm text-rose-300 hover:bg-rose-950/40" aria-label="Удалить товар">×</button>
                           </div>
                         </div>
                       ))}
