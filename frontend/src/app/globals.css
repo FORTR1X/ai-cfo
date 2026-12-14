@@ -47,10 +47,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-\[mobileFadeIn_180ms_ease-out\],
-  .animate-\[mobileFadeOut_220ms_ease-in_forwards\],
-  .animate-\[mobileSlideIn_220ms_cubic-bezier\(0\.22\,1\,0\.36\,1\)\],
-  .animate-\[mobileSlideOut_220ms_ease-in_forwards\] {
+  [class*="mobileFade"],
+  [class*="mobileSlide"] {
     animation-duration: 1ms !important;
   }
 }
