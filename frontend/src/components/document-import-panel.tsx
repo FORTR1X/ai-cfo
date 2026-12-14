@@ -46,11 +46,8 @@ const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 function formatDateLabel(value: string | null) {
   if (!value) return "Выбрать дату";
   const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  if (!year || !month || !day || month < 1 || month > 12) return "Выбрать дату";
+  return `${day} ${MONTHS[month - 1].toLowerCase()} ${year}`;
 }
 
 export default function DocumentImportPanel({ currency, onImported }: Props) {
@@ -64,8 +61,10 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [result, setResult] = useState("");
   const [activeDatePicker, setActiveDatePicker] = useState<number | null>(null);
-  const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
-  const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
+  // Deterministic initial values keep server prerender and first client render identical.
+  // The actual current month is set when the user opens a date picker.
+  const [calendarYear, setCalendarYear] = useState(2000);
+  const [calendarMonth, setCalendarMonth] = useState(0);
 
   const updateCandidate = (index: number, patch: Partial<ImportCandidate>) => {
     setCandidates((current) =>
