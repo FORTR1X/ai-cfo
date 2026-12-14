@@ -5,6 +5,7 @@ import json
 import re
 from datetime import date
 from decimal import Decimal
+from uuid import UUID
 from typing import Literal
 
 import pypdfium2 as pdfium
@@ -37,6 +38,7 @@ class ImportedTransaction(BaseModel):
     notes: list[str] = Field(default_factory=list)
     is_transfer: bool = False
     items: list[TransactionItem] = Field(default_factory=list, max_length=100)
+    attach_to_transaction_id: UUID | None = None
 
 
 class ConfirmImportRequest(BaseModel):
@@ -254,25 +256,36 @@ def preview_transaction_import(
                 except ValidationError:
                     continue
 
-                duplicate = False
+                duplicate_row = None
                 if item.amount is not None and item.transaction_date and item.type:
                     cur.execute(
                         """
-                        SELECT EXISTS (
-                            SELECT 1 FROM public.transactions
-                            WHERE user_id = %s AND type = %s AND amount = %s AND transaction_date = %s
-                        )
+                        SELECT t.id, t.category, t.description,
+                               EXISTS (
+                                   SELECT 1 FROM public.transaction_items ti
+                                   WHERE ti.transaction_id = t.id
+                               )
+                        FROM public.transactions t
+                        WHERE t.user_id = %s AND t.type = %s
+                          AND t.amount = %s AND t.transaction_date = %s
+                        ORDER BY t.created_at DESC
+                        LIMIT 1
                         """,
                         (current_user["sub"], item.type, item.amount, item.transaction_date),
                     )
-                    duplicate = bool(cur.fetchone()[0])
+                    duplicate_row = cur.fetchone()
 
                 item_currency = item.currency.upper()
                 candidates.append({
                     **item.model_dump(mode="json"),
                     "amount": float(item.amount) if item.amount is not None else None,
                     "currency": item_currency,
-                    "possible_duplicate": duplicate,
+                    "possible_duplicate": duplicate_row is not None,
+                    "possible_duplicate_id": str(duplicate_row[0]) if duplicate_row else None,
+                    "possible_duplicate_category": duplicate_row[1] if duplicate_row else None,
+                    "possible_duplicate_description": duplicate_row[2] if duplicate_row else None,
+                    "possible_duplicate_has_items": bool(duplicate_row[3]) if duplicate_row else False,
+                    "attach_to_transaction_id": None,
                     "currency_matches_app": item_currency == currency,
                     "items_total": sum((entry.amount for entry in item.items), Decimal("0")),
                     "unallocated_amount": (
@@ -342,10 +355,65 @@ def confirm_transaction_import(
         valid.append(item)
 
     saved_ids: list[str] = []
+    attached_ids: list[str] = []
     skipped_duplicates = 0
     with get_connection(current_user) as conn:
         with conn.cursor() as cur:
             for item in valid:
+                if item.attach_to_transaction_id is not None:
+                    if not item.items or item.type != "expense":
+                        raise HTTPException(status_code=422, detail="Для привязки чека нужны товарные позиции и расходная операция.")
+                    cur.execute("""
+                        SELECT amount, type, transaction_date
+                        FROM public.transactions
+                        WHERE id = %s AND user_id = %s
+                        FOR UPDATE
+                    """, (item.attach_to_transaction_id, current_user["sub"]))
+                    existing = cur.fetchone()
+                    if existing is None:
+                        raise HTTPException(status_code=404, detail="Операция для привязки чека не найдена.")
+                    if existing[1] != "expense" or existing[2] != item.transaction_date or Decimal(existing[0]) != item.amount:
+                        raise HTTPException(status_code=409, detail="Сумма, тип или дата чека не совпадают с выбранной операцией.")
+                    cur.execute("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM public.transaction_items
+                            WHERE transaction_id = %s
+                        )
+                    """, (item.attach_to_transaction_id,))
+                    if cur.fetchone()[0]:
+                        raise HTTPException(status_code=409, detail="У этой операции уже есть товарная детализация.")
+                    cur.execute("""
+                        INSERT INTO public.transaction_items
+                            (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    """, (
+                        item.attach_to_transaction_id, current_user["sub"],
+                        item.items[0].name.strip()[:160],
+                        (item.items[0].normalized_name or item.items[0].name.casefold()).strip()[:160],
+                        item.items[0].category.strip()[:100], item.items[0].quantity,
+                        item.items[0].unit_price or (
+                            (item.items[0].amount / item.items[0].quantity).quantize(Decimal("0.01"))
+                            if item.items[0].quantity else None
+                        ),
+                        item.items[0].amount,
+                    ))
+                    for entry in item.items[1:]:
+                        unit_price = entry.unit_price
+                        if unit_price is None and entry.quantity:
+                            unit_price = (entry.amount / entry.quantity).quantize(Decimal("0.01"))
+                        cur.execute("""
+                            INSERT INTO public.transaction_items
+                                (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        """, (
+                            item.attach_to_transaction_id, current_user["sub"],
+                            entry.name.strip()[:160],
+                            (entry.normalized_name or entry.name.casefold()).strip()[:160],
+                            entry.category.strip()[:100], entry.quantity, unit_price, entry.amount,
+                        ))
+                    attached_ids.append(str(item.attach_to_transaction_id))
+                    continue
+
                 cur.execute(
                     """
                     SELECT EXISTS (
@@ -403,6 +471,8 @@ def confirm_transaction_import(
     return {
         "status": "success",
         "saved_count": len(saved_ids),
+        "attached_count": len(attached_ids),
         "skipped_duplicates": skipped_duplicates,
         "ids": saved_ids,
+        "attached_ids": attached_ids,
     }
