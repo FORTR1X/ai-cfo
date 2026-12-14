@@ -1,5 +1,5 @@
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from app.database import get_connection
@@ -19,6 +19,14 @@ def get_financial_context(current_user: dict, month: date) -> dict:
         month_end = date(month.year + 1, 1, 1)
     else:
         month_end = date(month.year, month.month + 1, 1)
+
+    today = date.today()
+    is_current_month = month_start.year == today.year and month_start.month == today.month
+    current_comparison_end = min(month_end, today + timedelta(days=1)) if is_current_month else month_end
+    previous_comparison_end = (
+        min(month_start, previous_month_start + timedelta(days=today.day))
+        if is_current_month else month_start
+    )
 
     with get_connection(current_user) as conn:
         with conn.cursor() as cur:
@@ -127,16 +135,16 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                 ORDER BY SUM(i.amount) DESC
                 LIMIT 30
             """, (
-                month_start, month_end,
-                previous_month_start, month_start,
-                month_start, month_end,
-                month_start, month_end,
-                previous_month_start, month_start,
-                month_start, month_end,
-                month_start, month_end,
-                previous_month_start, month_start,
-                previous_month_start, month_start,
-                previous_month_start, month_end,
+                month_start, current_comparison_end,
+                previous_month_start, previous_comparison_end,
+                month_start, current_comparison_end,
+                month_start, current_comparison_end,
+                previous_month_start, previous_comparison_end,
+                month_start, current_comparison_end,
+                month_start, current_comparison_end,
+                previous_month_start, previous_comparison_end,
+                previous_month_start, previous_comparison_end,
+                previous_month_start, current_comparison_end,
             ))
             product_rows = cur.fetchall()
 
@@ -226,6 +234,10 @@ def get_financial_context(current_user: dict, month: date) -> dict:
         ],
         "budgets": budget_data,
         "product_purchase_trends": product_trends,
+        "product_comparison_period": {
+            "type": "month_to_date" if is_current_month else "full_month",
+            "through_day": today.day if is_current_month else None,
+        },
         "itemization_coverage": {
             "itemized_amount": str(itemized_expenses),
             "unallocated_amount": str(total_expenses_with_items - itemized_expenses),
