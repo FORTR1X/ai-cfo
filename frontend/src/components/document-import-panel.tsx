@@ -563,28 +563,28 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                               className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 xl:grid-cols-12"
                             >
                               <label className="flex min-w-0 flex-col text-xs text-slate-400 sm:col-span-1 xl:col-span-2">
-                                <span className="mb-1 min-h-8">Товар</span>
+                                <span className="mb-1 min-h-8 leading-4 xl:min-h-12">Товар</span>
                                 <input value={entry.name} onChange={(event) => updateCandidateItem(index, itemIndex, { name: event.target.value, normalized_name: event.target.value.trim().toLocaleLowerCase("ru-RU") })} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
                               </label>
                               <label className="flex min-w-0 flex-col text-xs text-slate-400 sm:col-span-1 xl:col-span-3">
-                                <span className="mb-1 min-h-8">Общее название для аналитики</span>
+                                <span className="mb-1 min-h-8 leading-4 xl:min-h-12">Общее название для аналитики</span>
                                 <input value={entry.normalized_name ?? ""} onChange={(event) => updateCandidateItem(index, itemIndex, { normalized_name: event.target.value })} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" placeholder="Молоко" />
                               </label>
                               <label className="flex min-w-0 flex-col text-xs text-slate-400 sm:col-span-1 xl:col-span-2">
-                                <span className="mb-1 min-h-8">Категория товара</span>
+                                <span className="mb-1 min-h-8 leading-4 xl:min-h-12">Категория товара</span>
                                 <input value={entry.category} onChange={(event) => updateCandidateItem(index, itemIndex, { category: event.target.value })} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
                               </label>
                               <label className="flex min-w-0 flex-col text-xs text-slate-400 sm:col-span-1 xl:col-span-1">
-                                <span className="mb-1 min-h-8">Ед. изм.</span>
+                                <span className="mb-1 min-h-8 leading-4 xl:min-h-12">Ед. изм.</span>
                                 <input value={entry.unit ?? ""} onChange={(event) => updateCandidateItem(index, itemIndex, { unit: event.target.value })} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" placeholder="шт / л / кг" />
                               </label>
                               <label className="flex min-w-0 flex-col text-xs text-slate-400 sm:col-span-1 xl:col-span-1">
-                                <span className="mb-1 min-h-8">Количество</span>
+                                <span className="mb-1 min-h-8 leading-4 xl:min-h-12">Количество</span>
                                 <input type="number" min="0.001" step="0.001" value={entry.quantity ?? ""} onChange={(event) => updateCandidateItem(index, itemIndex, { quantity: event.target.value ? Number(event.target.value) : null })} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
                               </label>
                               <div className="flex min-w-0 items-end gap-2 sm:col-span-2 xl:col-span-3">
                                 <label className="flex min-w-0 flex-1 flex-col text-xs text-slate-400">
-                                  <span className="mb-1 min-h-8">Сумма</span>
+                                  <span className="mb-1 min-h-8 leading-4 xl:min-h-12">Сумма</span>
                                   <input type="number" min="0.01" step="0.01" value={entry.amount || ""} onChange={(event) => updateCandidateItem(index, itemIndex, { amount: Number(event.target.value) || 0 })} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white" />
                                 </label>
                                 <button type="button" onClick={() => updateCandidate(index, { items: item.items.filter((_, j) => j !== itemIndex) })} className="mb-0 shrink-0 rounded-lg border border-rose-900/70 px-3 py-2 text-sm text-rose-300" aria-label="Удалить товар">×</button>
