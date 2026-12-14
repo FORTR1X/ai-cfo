@@ -129,6 +129,7 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                 month_start, month_end,
                 previous_month_start, month_start,
                 previous_month_start, month_start,
+                previous_month_start, month_end,
             ))
             product_rows = cur.fetchall()
 
