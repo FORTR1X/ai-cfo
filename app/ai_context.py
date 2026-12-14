@@ -86,6 +86,7 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                     i.normalized_name,
                     MAX(i.name),
                     i.category,
+                    i.unit,
                     COALESCE(SUM(i.amount) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
                     ), 0),
@@ -116,7 +117,7 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                 WHERE t.type = 'expense'
                   AND t.transaction_date >= %s
                   AND t.transaction_date < %s
-                GROUP BY i.normalized_name, i.category
+                GROUP BY i.normalized_name, i.category, i.unit
                 ORDER BY SUM(i.amount) DESC
                 LIMIT 30
             """, (
@@ -159,7 +160,7 @@ def get_financial_context(current_user: dict, month: date) -> dict:
     }
 
     product_trends = []
-    for (normalized_name, display_name, category, current_amount, previous_amount, purchase_count,
+    for (normalized_name, display_name, category, unit, current_amount, previous_amount, purchase_count,
          current_quantity, previous_quantity, current_unit_price, previous_unit_price) in product_rows:
         current_amount = Decimal(current_amount)
         previous_amount = Decimal(previous_amount)
@@ -168,6 +169,7 @@ def get_financial_context(current_user: dict, month: date) -> dict:
             "name": display_name,
             "normalized_name": normalized_name,
             "category": category,
+            "unit": unit,
             "current_month_amount": str(current_amount),
             "previous_month_amount": str(previous_amount),
             "change_amount": str(delta),
