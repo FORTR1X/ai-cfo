@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS public.ai_messages (
     user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     conversation_month date NOT NULL,
     role text NOT NULL CHECK (role IN ('user', 'assistant')),
-    content text NOT NULL CHECK (length(content) BETWEEN 1 AND 12000),
+    content text NOT NULL CHECK (length(content) BETWEEN 1 AND 30000),
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
