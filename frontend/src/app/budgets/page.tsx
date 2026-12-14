@@ -38,6 +38,7 @@ export default function BudgetsPage() {
   const [statuses, setStatuses] = useState<BudgetStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -161,6 +162,34 @@ export default function BudgetsPage() {
       setError(message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDelete(item: BudgetItem) {
+    const confirmed = window.confirm(
+      `Удалить бюджет «${item.category}» за ${monthLabel}? Это действие нельзя отменить.`
+    );
+    if (!confirmed) return;
+
+    setDeletingCategory(item.category);
+    setError("");
+    setSuccess("");
+    try {
+      await apiFetch(
+        `/budgets?category=${encodeURIComponent(item.category)}&month=${encodeURIComponent(month)}`,
+        { method: "DELETE" }
+      );
+      setSuccess(`Бюджет «${item.category}» удалён.`);
+      await loadBudgets();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Не удалось удалить бюджет.";
+      if (message === "AUTH_REQUIRED") {
+        router.replace("/login");
+        return;
+      }
+      setError(message);
+    } finally {
+      setDeletingCategory(null);
     }
   }
 
@@ -502,13 +531,21 @@ export default function BudgetsPage() {
                           </div>
                         </div>
 
-                        <div className="mt-4 flex justify-end">
+                        <div className="mt-4 flex flex-wrap justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => openEditForm(budget)}
                             className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 transition hover:bg-slate-800"
                           >
                             Изменить лимит
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(budget)}
+                            disabled={deletingCategory === budget.category}
+                            className="rounded-lg border border-rose-900/70 px-3 py-2 text-xs text-rose-300 transition hover:bg-rose-950/50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {deletingCategory === budget.category ? "Удаляю..." : "Удалить"}
                           </button>
                         </div>
                       </article>
