@@ -497,7 +497,7 @@ export default function TransactionsPage() {
                     <button
                       type="button"
                       onClick={() => setItems((current) => [...current, {
-                        name: "", normalized_name: "", category: form.category.trim() || "Продукты питания",
+                        name: "", normalized_name: "", category: form.category.trim() || "Продукты",
                         quantity: null, unit_price: null, amount: 0,
                       }])}
                       className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
