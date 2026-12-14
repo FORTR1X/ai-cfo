@@ -12,6 +12,7 @@ from openai import OpenAIError
 
 from app.models import (
     Transaction,
+    TransactionItem,
     Budget,
     BudgetCreate,
     BudgetResponse,
@@ -74,14 +75,41 @@ class AIFinancialReviewRequest(BaseModel):
 # -------------------------
 
 def get_transactions(current_user: dict):
-    """Получает транзакции только текущего пользователя."""
+    """Возвращает суммы для финансовых агрегатов с учётом распределённых товаров."""
     with get_connection(current_user) as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT type, amount, category, description, transaction_date
-                FROM public.transactions
-                ORDER BY transaction_date, created_at
-            """)
+                SELECT t.type, t.amount, t.category, t.description, t.transaction_date
+                FROM public.transactions t
+                WHERE t.type = 'income'
+                UNION ALL
+                SELECT 'expense', i.amount, i.category, t.description, t.transaction_date
+                FROM public.transactions t
+                JOIN public.transaction_items i ON i.transaction_id = t.id
+                WHERE t.type = 'expense'
+                UNION ALL
+                SELECT 'expense',
+                       t.amount - COALESCE(items.allocated, 0),
+                       t.category, t.description, t.transaction_date
+                FROM public.transactions t
+                LEFT JOIN (
+                    SELECT transaction_id, SUM(amount) AS allocated
+                    FROM public.transaction_items
+                    WHERE user_id = %s
+                    GROUP BY transaction_id
+                ) items ON items.transaction_id = t.id
+                WHERE t.type = 'expense'
+                  AND t.amount > COALESCE(items.allocated, 0)
+                UNION ALL
+                SELECT t.type, t.amount, t.category, t.description, t.transaction_date
+                FROM public.transactions t
+                WHERE t.type = 'expense'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM public.transaction_items i
+                      WHERE i.transaction_id = t.id
+                  )
+                ORDER BY 5
+            """, (current_user["sub"],))
             rows = cur.fetchall()
 
     return [
@@ -94,6 +122,33 @@ def get_transactions(current_user: dict):
         )
         for row in rows
     ]
+
+
+def validate_transaction_items(transaction: Transaction):
+    items = transaction.items or []
+    if items and transaction.type != "expense":
+        raise HTTPException(status_code=422, detail="Детализация товарами доступна только для расходов.")
+    allocated = sum((item.amount for item in items), Decimal("0"))
+    if allocated > transaction.amount:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Сумма товарных позиций ({allocated}) превышает сумму операции ({transaction.amount}).",
+        )
+
+
+def save_transaction_items(cur, transaction_id, user_id, items):
+    cur.execute("DELETE FROM public.transaction_items WHERE transaction_id = %s", (transaction_id,))
+    for item in items:
+        name = item.name.strip()
+        normalized_name = (item.normalized_name or name.casefold()).strip()
+        cur.execute("""
+            INSERT INTO public.transaction_items
+                (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """, (
+            transaction_id, user_id, name[:160], normalized_name[:160],
+            item.category.strip()[:100], item.quantity, item.unit_price, item.amount,
+        ))
 
 
 def normalize_month(value: date) -> date:
@@ -163,18 +218,41 @@ def list_transactions_detailed(
         with conn.cursor() as cur:
             cur.execute(query, params)
             rows = cur.fetchall()
+            ids = [row[0] for row in rows]
+            items_by_transaction = {str(value): [] for value in ids}
+            if ids:
+                cur.execute("""
+                    SELECT transaction_id, id, name, normalized_name, category, quantity, unit_price, amount
+                    FROM public.transaction_items
+                    WHERE transaction_id = ANY(%s)
+                    ORDER BY created_at, id
+                """, (ids,))
+                for item_row in cur.fetchall():
+                    items_by_transaction[str(item_row[0])].append({
+                        "id": str(item_row[1]),
+                        "name": item_row[2],
+                        "normalized_name": item_row[3],
+                        "category": item_row[4],
+                        "quantity": item_row[5],
+                        "unit_price": item_row[6],
+                        "amount": item_row[7],
+                    })
 
-    return [
-        {
+    result = []
+    for row in rows:
+        items = items_by_transaction[str(row[0])]
+        allocated = sum((Decimal(str(item["amount"])) for item in items), Decimal("0"))
+        result.append({
             "id": str(row[0]),
             "type": row[1],
             "amount": row[2],
             "category": row[3],
             "description": row[4] or "",
             "transaction_date": row[5],
-        }
-        for row in rows
-    ]
+            "items": items,
+            "unallocated_amount": max(Decimal("0"), Decimal(str(row[2])) - allocated),
+        })
+    return result
 
 
 @app.put("/transactions/{transaction_id}")
@@ -183,7 +261,8 @@ def update_transaction(
     transaction: Transaction,
     current_user: dict = Depends(get_current_user),
 ):
-    """Обновляет операцию текущего пользователя."""
+    """Обновляет операцию и, если передано поле items, её детализацию."""
+    validate_transaction_items(transaction)
 
     with get_connection(current_user) as conn:
         with conn.cursor() as cur:
@@ -207,6 +286,8 @@ def update_transaction(
             ))
 
             row = cur.fetchone()
+            if row is not None and transaction.items is not None:
+                save_transaction_items(cur, row[0], current_user["sub"], transaction.items)
 
     if row is None:
         raise HTTPException(
@@ -256,6 +337,7 @@ def add_transaction(
     transaction: Transaction,
     current_user: dict = Depends(get_current_user),
 ):
+    validate_transaction_items(transaction)
     with get_connection(current_user) as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -272,6 +354,8 @@ def add_transaction(
                 transaction.transaction_date,
             ))
             transaction_id = cur.fetchone()[0]
+            if transaction.items:
+                save_transaction_items(cur, transaction_id, current_user["sub"], transaction.items)
 
     return {
         "status": "success",
