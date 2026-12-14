@@ -147,7 +147,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
         item.is_transfer ||
         item.currency !== currency ||
         item.items.reduce((sum, entry) => sum + Number(entry.amount || 0), 0) > (item.amount ?? 0) + 0.000001 ||
-        item.items.some((entry) => !entry.name.trim() || !entry.category.trim() || !Number.isFinite(Number(entry.amount)) || Number(entry.amount) <= 0)
+        item.items.some((entry) => !entry.name.trim() || !entry.category.trim() || !Number.isFinite(Number(entry.amount)) || Number(entry.amount) <= 0 || (entry.quantity != null && Number(entry.quantity) <= 0))
     );
     if (invalidIndex !== -1) {
       const item = selected[invalidIndex];
@@ -160,7 +160,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
         item.is_transfer ? "это внутренний перевод" : "",
         item.currency !== currency ? "валюта не совпадает с валютой приложения" : "",
         item.items.reduce((sum, entry) => sum + Number(entry.amount || 0), 0) > (item.amount ?? 0) + 0.000001 ? "сумма товаров превышает сумму операции" : "",
-        item.items.some((entry) => !entry.name.trim() || !entry.category.trim() || Number(entry.amount) <= 0) ? "проверь товарные позиции" : "",
+        item.items.some((entry) => !entry.name.trim() || !entry.category.trim() || Number(entry.amount) <= 0 || (entry.quantity != null && Number(entry.quantity) <= 0)) ? "проверь товарные позиции" : "",
       ].filter(Boolean);
       setError(`Операция ${candidates.indexOf(item) + 1} не готова к сохранению: ${reasons.join(", ")}.`);
       return;
