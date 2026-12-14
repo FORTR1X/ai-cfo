@@ -30,6 +30,7 @@ def ask_ai(
     question: str,
     system_prompt: str | None = None,
     conversation_history: list[dict[str, str]] | None = None,
+    max_tokens: int = 1800,
 ) -> str:
     """Отправляет запрос выбранной AI-модели и возвращает ответ."""
 
@@ -65,7 +66,7 @@ def ask_ai(
     response = client.chat.completions.create(
         model=model,
         messages=messages,
-        max_tokens=1800,
+        max_tokens=max_tokens,
     )
 
     if response.usage:
