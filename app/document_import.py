@@ -386,7 +386,7 @@ def confirm_transaction_import(
                     for entry in item.items:
                         unit_price = (
                             (entry.amount / entry.quantity).quantize(Decimal("0.01"))
-                            if entry.quantity else entry.unit_price
+                            if entry.quantity and entry.unit else entry.unit_price
                         )
                         cur.execute("""
                             INSERT INTO public.transaction_items
