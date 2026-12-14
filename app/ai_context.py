@@ -12,6 +12,8 @@ def get_financial_context(current_user: dict, month: date) -> dict:
     """
 
     month_start = date(month.year, month.month, 1)
+    previous_index = month_start.year * 12 + month_start.month - 2
+    previous_month_start = date(previous_index // 12, previous_index % 12 + 1, 1)
 
     if month.month == 12:
         month_end = date(month.year + 1, 1, 1)
@@ -78,6 +80,54 @@ def get_financial_context(current_user: dict, month: date) -> dict:
 
             budgets = cur.fetchall()
 
+            # Повторяющиеся товары: сравнение выбранного месяца с предыдущим.
+            cur.execute("""
+                SELECT
+                    i.normalized_name,
+                    MAX(i.name),
+                    i.category,
+                    COALESCE(SUM(i.amount) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ), 0),
+                    COALESCE(SUM(i.amount) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ), 0),
+                    COUNT(DISTINCT t.id) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    )
+                FROM public.transaction_items i
+                JOIN public.transactions t ON t.id = i.transaction_id
+                WHERE t.type = 'expense'
+                  AND t.transaction_date >= %s
+                  AND t.transaction_date < %s
+                GROUP BY i.normalized_name, i.category
+                ORDER BY SUM(i.amount) DESC
+                LIMIT 30
+            """, (
+                month_start, month_end,
+                previous_month_start, month_start,
+                month_start, month_end,
+                previous_month_start, month_end,
+            ))
+            product_rows = cur.fetchall()
+
+            cur.execute("""
+                SELECT
+                    COALESCE(SUM(t.amount), 0),
+                    COALESCE(SUM(COALESCE(i.allocated, 0)), 0)
+                FROM public.transactions t
+                LEFT JOIN (
+                    SELECT transaction_id, SUM(amount) AS allocated
+                    FROM public.transaction_items
+                    WHERE user_id = %s
+                    GROUP BY transaction_id
+                ) i ON i.transaction_id = t.id
+                WHERE t.type = 'expense'
+                  AND t.transaction_date >= %s
+                  AND t.transaction_date < %s
+            """, (current_user["sub"], month_start, month_end))
+            itemization_totals = cur.fetchone()
+
     total_income = Decimal(totals[0])
     total_expenses = Decimal(totals[1])
 
@@ -85,6 +135,32 @@ def get_financial_context(current_user: dict, month: date) -> dict:
         row[0]: Decimal(row[1])
         for row in categories
     }
+
+    product_trends = []
+    for normalized_name, display_name, category, current_amount, previous_amount, purchase_count in product_rows:
+        current_amount = Decimal(current_amount)
+        previous_amount = Decimal(previous_amount)
+        delta = current_amount - previous_amount
+        product_trends.append({
+            "name": display_name,
+            "normalized_name": normalized_name,
+            "category": category,
+            "current_month_amount": str(current_amount),
+            "previous_month_amount": str(previous_amount),
+            "change_amount": str(delta),
+            "change_percent": (
+                str((delta / previous_amount * Decimal("100")).quantize(Decimal("0.1")))
+                if previous_amount > 0 else None
+            ),
+            "purchase_count_current_month": int(purchase_count or 0),
+        })
+
+    total_expenses_with_items = Decimal(itemization_totals[0])
+    itemized_expenses = Decimal(itemization_totals[1])
+    itemization_coverage_percent = (
+        (itemized_expenses / total_expenses_with_items * Decimal("100")).quantize(Decimal("0.1"))
+        if total_expenses_with_items > 0 else Decimal("0")
+    )
 
     budget_data = []
 
@@ -114,4 +190,10 @@ def get_financial_context(current_user: dict, month: date) -> dict:
             for category, amount in category_data.items()
         ],
         "budgets": budget_data,
+        "product_purchase_trends": product_trends,
+        "itemization_coverage": {
+            "itemized_amount": str(itemized_expenses),
+            "unallocated_amount": str(total_expenses_with_items - itemized_expenses),
+            "coverage_percent": str(itemization_coverage_percent),
+        },
     }
