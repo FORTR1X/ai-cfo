@@ -12,6 +12,32 @@ export type MonthlyReport = {
   }[];
 };
 
+export type PurchaseTrendProduct = {
+  normalized_name: string;
+  name: string;
+  category: string;
+  total_amount: number | string;
+  purchase_count: number;
+  total_quantity: number | string;
+  average_unit_price: number | string | null;
+  current_month_amount: number | string;
+  previous_month_amount: number | string;
+  change_amount: number | string;
+  change_percent: number | string | null;
+  monthly: { month: string; amount: number | string }[];
+};
+
+export type PurchaseTrends = {
+  from_month: string;
+  to_month: string;
+  months: number;
+  total_expenses: number | string;
+  itemized_amount: number | string;
+  unallocated_amount: number | string;
+  coverage_percent: number | string;
+  products: PurchaseTrendProduct[];
+};
+
 export type BudgetStatus = {
   category: string;
   limit: number | string;
@@ -204,4 +230,8 @@ export async function apiUpload<T>(
     throw new Error(data.detail || "Не удалось обработать файл.");
   }
   return data as T;
+}
+
+export async function getPurchaseTrends(months = 6): Promise<PurchaseTrends> {
+  return apiFetch<PurchaseTrends>(`/reports/purchase-trends?months=${months}`);
 }
