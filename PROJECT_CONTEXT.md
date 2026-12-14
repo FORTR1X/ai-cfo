@@ -460,3 +460,18 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - On narrow screens, background wheel/touch scrolling is now prevented at the document level while gestures inside the calendar dialog remain available. The calendar's own overflow-y-auto and overscroll-contain continue to handle long content.
 - Increased the mobile backdrop from 40% to 55% black with a subtle blur so the full-screen modal state is visibly distinct. Desktop anchored popovers remain unchanged and do not lock page scrolling.
 - This is a targeted source change; a browser/device verification has not yet been run.
+
+
+## 22. Подготовка тестового деплоя (14 декабря 2026)
+
+- Пользователь подтвердил переход к тестовому деплою («покажи другу»), а не production-релизу.
+- Целевая схема: GitHub как источник кода; Next.js frontend на Vercel; FastAPI backend на Render; отдельный Supabase staging-проект для тестовых данных. Личная/основная база не должна подключаться к демо.
+- Создана ветка `staging` от `main` (исходный commit `75800c50872be0fae133f12b80b8a28ec45c8103`). Все подготовительные deployment-изменения пока находятся только в `staging`; `main` не изменялась.
+- Добавлен `render.yaml`: Render Blueprint для FastAPI, регион Frankfurt, бесплатный план, ветка `staging`, установка `requirements.txt`, запуск Uvicorn на `$PORT`, health check `/`, автодеплой. Секретные переменные заданы как `sync: false`, реальные значения в Git не записывать.
+- Добавлен `.github/workflows/ci.yml`: frontend npm ci + ESLint + Next.js build; backend установка requirements и pytest для `test_finance.py`, `test_api.py`, `test_ai_context.py`. CI ещё не запускался/не подтверждён.
+- GitHub Actions workflow и Render blueprint закоммичены в `staging`; сервисы Vercel/Render ещё не созданы и не связаны с веткой.
+- Интеграции Render и Vercel пока не подключены к ChatGPT; пользователь должен подтвердить подключение в интерфейсе. После подтверждения проверить доступные действия и выполнить максимально возможную настройку через интеграции.
+- Перед первым деплоем нужно создать отдельный Supabase staging project/branch и настроить переменные окружения. Создание отдельного Supabase проекта может быть платным; до подтверждения стоимости ничего платного не создавать.
+- Важный риск: `requirements.txt` включает PaddlePaddle/PaddleOCR; бесплатный Render имеет 512 MB RAM и засыпает после 15 минут бездействия. OCR может не поместиться в память; проверить отдельно. На Render Free файловая система временная — нельзя хранить там загруженные документы/данные.
+- Не подключать демо к основной базе и не переносить личные финансовые записи. До настройки CORS нужен точный URL Vercel.
+- Следующие шаги: подключить Render и Vercel интеграции; создать отдельный Supabase staging; настроить секреты через панели провайдеров; создать Vercel проект с Root Directory `frontend`, Production Branch `staging`, `NEXT_PUBLIC_API_URL` указывающим на Render; создать Render Blueprint из `render.yaml`; запустить CI и smoke tests.
