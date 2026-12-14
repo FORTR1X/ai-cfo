@@ -460,3 +460,78 @@ Frontend построен на Next.js с TypeScript, Tailwind CSS и App Router
 - On narrow screens, background wheel/touch scrolling is now prevented at the document level while gestures inside the calendar dialog remain available. The calendar's own overflow-y-auto and overscroll-contain continue to handle long content.
 - Increased the mobile backdrop from 40% to 55% black with a subtle blur so the full-screen modal state is visibly distinct. Desktop anchored popovers remain unchanged and do not lock page scrolling.
 - This is a targeted source change; a browser/device verification has not yet been run.
+
+
+## 22. Облачная инфраструктура, доступы и staging demo (обновлено 14 декабря 2026)
+
+### Как работать с доступами
+- Для GitHub, Vercel, Render и Supabase использовать уже подключённые к ChatGPT интеграции/коннекторы, если они доступны в текущей сессии. Перед работой проверять доступность нужных инструментов; не просить владельца повторно присылать ключи или пароли.
+- Интеграции дают доступ в рамках выданных пользователем разрешений. Наличие интеграции не означает безусловный доступ ко всем ресурсам или возможность обходить подтверждения.
+- Не записывать в этот файл, Git, задачи или переписку API keys, access tokens, refresh tokens, пароли БД, webhook secrets, приватные ключи и значения секретных переменных. Секреты управляются в защищённых настройках соответствующего провайдера.
+- В документации фиксировать только несекретные идентификаторы ресурсов, URL, имена переменных и назначение окружений. Если интеграция недоступна, сообщить об этом и попросить подключить её через интерфейс ChatGPT, а не просить вставлять секрет в чат.
+- Не менять права доступа, отключать Vercel Deployment Protection/SSO, удалять ресурсы или менять production без отдельного согласия владельца.
+
+### GitHub
+- Репозиторий: https://github.com/FORTR1X/ai-cfo
+- Основная ветка: `main`.
+- Тестовая ветка: `staging`.
+- Основной файл контекста: `PROJECT_CONTEXT.md` (файла `context_project.md` в корне репозитория не обнаружено).
+- Работать с `staging` для тестовых изменений и демонстрации по умолчанию. Изменения в `main` и production — только в соответствии с отдельным разрешением пользователя.
+- После существенных изменений обновлять этот файл контекста в той ветке, где ведётся работа.
+
+### Vercel — frontend
+- Проект: `ai-cfo`.
+- Project ID: `prj_83fbtHwp21cJeemU0O9BC6s3SQyS`.
+- Team ID: `team_92l6YHOHVm5otRKeyBIzRjAB`.
+- Production aliases, известные на момент записи:
+  - https://ai-cfo-seven.vercel.app
+  - https://ai-cfo-fortr1xs-projects.vercel.app
+  - https://ai-cfo-git-main-fortr1xs-projects.vercel.app
+- Staging preview alias: https://ai-cfo-git-staging-fortr1xs-projects.vercel.app
+- Последний подтверждённый staging deployment: https://ai-iexr5e4b5-fortr1xs-projects.vercel.app
+- Последний известный staging deployment ID: `dpl_6RdwKHRz7hCuDGJTSmZE55xhXjkY`, состояние READY, ветка `staging`, commit `b967e4b7bb136a251dd457449d0f746f50be97a0`.
+- Для Vercel Preview на ветке `staging` задана переменная `NEXT_PUBLIC_API_URL=https://ai-cfo-api-staging.onrender.com`. Это Preview-переменная, не Production.
+- У Vercel Deployment Protection/SSO ранее была включена защита deployment URL. Если друг видит экран входа Vercel, не отключать защиту без явного согласия владельца; проверить настройки доступа или использовать разрешённый способ демонстрации.
+- Production branch проекта на момент записи отдельно не подтверждена через API. Не считать staging production и не продвигать staging deployment в production автоматически.
+
+### Render — backend
+- Workspace: `My Workspace`, ID `tea-dcfsr13ncjis73emd10g`.
+- Staging web service: `ai-cfo-api-staging`.
+- Service ID: `srv-dcft6g8473hc73dpv4q0`.
+- Dashboard: https://dashboard.render.com/web/srv-dcft6g8473hc73dpv4q0
+- Public URL: https://ai-cfo-api-staging.onrender.com
+- Branch: `staging`; region: Frankfurt; plan: Free; Python runtime pinned to `3.13.5` via `.python-version` and `PYTHON_VERSION`.
+- Build command: `pip install -r requirements.txt`.
+- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Health check: `/`; auto deploy enabled.
+- Последний подтверждённый deploy после CORS-настройки: `dep-dcftebbncjis73eo64dg`, status LIVE, завершён 2026-12-14 около 11:48:50 UTC.
+- В Render настроены переменные (значения секретов не дублировать здесь): `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `RUSAPIX_API_KEY`, `RUSAPIX_BASE_URL`, `RUSAPIX_MODEL`, `FRONTEND_ORIGINS`, `PYTHON_VERSION`.
+- `FRONTEND_ORIGINS` включает staging frontend origin `https://ai-cfo-git-staging-fortr1xs-projects.vercel.app` и production alias `https://ai-cfo-seven.vercel.app`.
+- Free service может засыпать после периода бездействия; первый запрос после простоя может быть медленным. Файловая система ephemeral. OCR/PaddleOCR может потреблять заметную RAM; измерить реальную нагрузку до смены тарифа.
+
+### Supabase — база данных и Auth
+- Проект: `ai-cfo`.
+- Project ref: `xuuqdrkroplfbviobrlr`.
+- Region: `eu-west-1`; статус при последней проверке ACTIVE_HEALTHY.
+- Dashboard: https://supabase.com/dashboard/project/xuuqdrkroplfbviobrlr
+- Для staging demo используется существующий проект Supabase по решению владельца; отдельная staging-база не создана. Не очищать и не пересоздавать данные.
+- Render использует `DATABASE_URL` через Supabase Session Pooler (порт 5432), `SUPABASE_URL` и `SUPABASE_ANON_KEY`. Значения и секреты смотреть в защищённых настройках провайдера, не копировать в контекст.
+- Frontend не должен получать `service_role`; использовать только anon/publishable key там, где он нужен.
+- Для друга создать отдельного пользователя Supabase Auth; не передавать владельцу/другу один общий логин. Данные должны оставаться разделёнными по `user_id` и RLS.
+- RLS включён на основных таблицах; для каждой новой таблицы и миграции отдельно проверять grants, policies и ownership constraints.
+
+### Подтверждённый staging demo и CORS
+- Frontend для тестирования: https://ai-cfo-git-staging-fortr1xs-projects.vercel.app
+- Backend: https://ai-cfo-api-staging.onrender.com
+- При первом входе браузер получил HTTP 400 на CORS preflight `OPTIONS /auth/login`, потому что staging origin отсутствовал в `FRONTEND_ORIGINS`.
+- Добавлен точный staging origin в Render `FRONTEND_ORIGINS`, production origin сохранён; Render service повторно задеплоен.
+- После этого владелец подтвердил: вход прошёл успешно. Считать CORS/login для staging подтверждёнными пользовательским тестом на 14 декабря 2026.
+- Не утверждать, что весь продукт, OCR, все API endpoints или мобильный UI полностью протестированы: подтверждён только успешный вход после CORS fix.
+- Staging используется для демонстрации/тестирования. Production deploy, отключение защиты Vercel и миграции с разрушительным воздействием требуют отдельного согласия.
+
+### Быстрый порядок начала новой сессии
+1. Прочитать этот раздел и предыдущие записи о текущей задаче.
+2. Проверить GitHub branch/commit и фактические ресурсы через подключённые интеграции.
+3. Для обычной разработки использовать `staging`; сверить Vercel Preview env и Render staging service.
+4. Если нужен доступ к секретным env vars — использовать защищённый интерфейс/интеграцию провайдера; никогда не выводить значения секретов в ответ или коммит.
+5. Перед изменениями инфраструктуры определить, staging это или production, и запросить подтверждение, если действие может затронуть production, данные, права или секреты.
