@@ -384,7 +384,7 @@ export default function BudgetsPage() {
                   className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-emerald-400"
                 />
               </label>
-              <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
+              <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:justify-end sm:gap-3">
                 <button
                   type="submit"
                   disabled={saving}
