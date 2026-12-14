@@ -24,3 +24,33 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+
+@keyframes mobileFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mobileFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes mobileSlideIn {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes mobileSlideOut {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[mobileFadeIn_180ms_ease-out\],
+  .animate-\[mobileFadeOut_220ms_ease-in_forwards\],
+  .animate-\[mobileSlideIn_220ms_cubic-bezier\(0\.22\,1\,0\.36\,1\)\],
+  .animate-\[mobileSlideOut_220ms_ease-in_forwards\] {
+    animation-duration: 1ms !important;
+  }
+}
