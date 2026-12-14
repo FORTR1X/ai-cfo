@@ -28,9 +28,11 @@ from app.database import get_connection
 from app.auth import get_current_user, LoginRequest, login_user
 from app.ai_service import ask_ai
 from app.ai_context import get_financial_context
+from app.document_import import router as document_import_router
 
 
 app = FastAPI(title="AI CFO API")
+app.include_router(document_import_router)
 
 # Frontend origins are comma-separated in the environment.
 # Local development defaults are intentionally limited to localhost.
