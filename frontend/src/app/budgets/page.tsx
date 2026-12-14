@@ -252,8 +252,8 @@ export default function BudgetsPage() {
             </p>
           </div>
 
-          <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-            <label className="flex items-center gap-2 text-sm text-slate-400">
+          <div className="ml-auto flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            <label className="flex min-h-11 w-full items-center justify-between gap-2 text-sm text-slate-400 sm:w-auto sm:justify-start">
               <span>Валюта</span>
               <select value={currency} onChange={(event) => setCurrency(event.target.value as "RUB" | "EUR" | "USD")} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none transition hover:border-emerald-400 focus:border-emerald-400" aria-label="Выбор валюты">
                 {CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
@@ -264,7 +264,7 @@ export default function BudgetsPage() {
                 type="button"
                 onClick={() => setCalendarOpen((open) => !open)}
                 aria-expanded={calendarOpen}
-                className="flex min-w-48 items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-emerald-400"
+                className="flex min-h-11 w-full items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-emerald-400 sm:w-auto sm:min-w-48"
               >
                 <span>{monthLabel}</span>
                 <span className="text-emerald-400">▾</span>
@@ -324,7 +324,7 @@ export default function BudgetsPage() {
             <button
               type="button"
               onClick={openCreateForm}
-              className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+              className="min-h-12 w-full rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 sm:w-auto"
             >
               + Создать бюджет
             </button>
@@ -388,14 +388,14 @@ export default function BudgetsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-50"
+                  className="min-h-12 w-full rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-50 sm:w-auto"
                 >
                   {saving ? "Сохраняю..." : "Сохранить бюджет"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="rounded-xl border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800"
+                  className="min-h-12 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800 sm:w-auto"
                 >
                   Отмена
                 </button>
