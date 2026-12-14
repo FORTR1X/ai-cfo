@@ -93,7 +93,7 @@ function DatePicker({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-full min-w-[290px] rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:w-[320px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:contents" onClick={() => setOpen(false)}><div role="dialog" aria-modal="true" aria-label="Выбор даты" onClick={(event) => event.stopPropagation()} className="relative w-full max-w-[340px] rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:absolute sm:left-0 sm:top-full sm:z-50 sm:mt-2 sm:w-[320px] sm:max-w-none">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -184,7 +184,7 @@ function DatePicker({
               Закрыть
             </button>
           </div>
-        </div>
+        </div></div>
       )}
     </div>
   );
