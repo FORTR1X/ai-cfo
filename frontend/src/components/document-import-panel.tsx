@@ -602,7 +602,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                         className="mt-0.5 accent-emerald-400"
                       />
                       <span>
-                        **Добавить товары к существующей операции** — {item.possible_duplicate_category || "Расход"} · {item.possible_duplicate_description || "совпадают дата и сумма"}.
+                        Добавить товары к существующей операции — {item.possible_duplicate_category || "Расход"} · {item.possible_duplicate_description || "совпадают дата и сумма"}.
                         Это обновит детализацию найденной покупки, не создавая второй расход.
                       </span>
                     </label>
