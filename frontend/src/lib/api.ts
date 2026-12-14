@@ -184,6 +184,7 @@ export async function updateTransaction(
       category: transaction.category,
       description: transaction.description,
       transaction_date: transaction.transaction_date,
+      items: transaction.items,
     }),
   });
 }
