@@ -508,14 +508,18 @@ export default function TransactionsPage() {
                   {items.length > 0 && (
                     <div className="mt-4 space-y-3">
                       {items.map((item, index) => (
-                        <div key={index} className="grid gap-2 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <div key={index} className="grid gap-2 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 lg:grid-cols-6">
                           <label className="text-xs text-slate-400 lg:col-span-2">
                             Товар
                             <input value={item.name} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, name: e.target.value, normalized_name: e.target.value.trim().toLocaleLowerCase("ru-RU") } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Например, молоко" />
                           </label>
                           <label className="text-xs text-slate-400">
+                            Общее название для аналитики
+                            <input value={item.normalized_name ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, normalized_name: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Молоко" />
+                          </label>
+                          <label className="text-xs text-slate-400">
                             Категория
-                            <input value={item.category} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, category: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Продукты питания" />
+                            <input value={item.category} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, category: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Продукты" />
                           </label>
                           <label className="text-xs text-slate-400">
                             Количество
