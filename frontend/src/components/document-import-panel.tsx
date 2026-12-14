@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiUpload } from "@/lib/api";
+import { apiFetch, apiUpload } from "@/lib/api";
 import { formatMoney } from "@/lib/currency";
 
 type ImportCandidate = {
@@ -123,36 +123,16 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
     setSaving(true);
     setError("");
     try {
-      const response = await apiUpload<{
+      const response = await apiFetch<{
         saved_count: number;
         skipped_duplicates: number;
-      }>(
-        "/transactions/import/confirm",
-        new FormData()
-      ).catch(async () => {
-        // Confirmation uses JSON rather than multipart.
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-        const token = sessionStorage.getItem("ai_cfo_access_token");
-        if (!apiUrl || !token) throw new Error("AUTH_REQUIRED");
-        const res = await fetch(`${apiUrl}/transactions/import/confirm`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            currency,
-            allow_possible_duplicates: allowDuplicates,
-            transactions: selected.map(({ included, possible_duplicate, currency_matches_app, ready_to_save, ...item }) => item),
-          }),
-        });
-        if (res.status === 401) {
-          sessionStorage.removeItem("ai_cfo_access_token");
-          throw new Error("AUTH_REQUIRED");
-        }
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Не удалось сохранить операции.");
-        return data;
+      }>("/transactions/import/confirm", {
+        method: "POST",
+        body: JSON.stringify({
+          currency,
+          allow_possible_duplicates: allowDuplicates,
+          transactions: selected.map(({ included, possible_duplicate, currency_matches_app, ready_to_save, ...item }) => item),
+        }),
       });
       setResult(
         `Сохранено операций: ${response.saved_count}. Пропущено возможных дубликатов: ${response.skipped_duplicates}.`
