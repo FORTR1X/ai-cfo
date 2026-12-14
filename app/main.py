@@ -12,7 +12,6 @@ from openai import OpenAIError
 
 from app.models import (
     Transaction,
-    TransactionItem,
     Budget,
     BudgetCreate,
     BudgetResponse,
