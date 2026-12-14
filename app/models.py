@@ -9,6 +9,7 @@ class TransactionItem(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     normalized_name: str | None = Field(default=None, max_length=160)
     category: str = Field(min_length=1, max_length=100)
+    unit: str | None = Field(default=None, max_length=20)
     quantity: Decimal | None = Field(default=None, gt=0, decimal_places=3)
     unit_price: Decimal | None = Field(default=None, ge=0, decimal_places=2)
     amount: Decimal = Field(gt=0, decimal_places=2)
