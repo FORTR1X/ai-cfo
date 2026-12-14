@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getMonthlyReport, getPurchaseTrends, type MonthlyReport, type PurchaseTrends } from "@/lib/api";
+import { getMonthlyReport, getPurchaseTrends, getTransactions, type MonthlyReport, type PurchaseTrends, type Transaction } from "@/lib/api";
 import { formatMoney, useCurrency, CURRENCIES } from "@/lib/currency";
 
 const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
@@ -21,6 +21,43 @@ function shiftMonth(value: string, offset: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
+function categoryDetailsFor(transactions: Transaction[], category: string) {
+  return transactions.flatMap((transaction) => {
+    const items = transaction.items ?? [];
+    if (items.length > 0) {
+      const matchingItems = items.filter((item) => item.category === category);
+      const details: { transaction: Transaction; amount: number; description: string }[] = [];
+      if (matchingItems.length > 0) {
+        details.push({
+          transaction,
+          amount: matchingItems.reduce((sum, item) => sum + Number(item.amount), 0),
+          description: matchingItems.map((item) => item.name).join(", "),
+        });
+      }
+      const unallocated = Number(transaction.unallocated_amount ?? 0);
+      if (transaction.category === category && unallocated > 0.009) {
+        details.push({
+          transaction,
+          amount: unallocated,
+          description: "Нераспределённая часть покупки",
+        });
+      }
+      return details;
+    }
+    if (transaction.category !== category) return [];
+    return [{
+      transaction,
+      amount: Number(transaction.amount),
+      description: transaction.description || "Без описания",
+    }];
+  });
+}
+
+function formatReportDate(value: string) {
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return year && month && day ? `${day}.${month}.${year}` : value;
+}
+
 export default function ReportsPage() {
   const router = useRouter();
   const { currency, setCurrency } = useCurrency();
@@ -31,6 +68,10 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+  const [categoryTransactions, setCategoryTransactions] = useState<Transaction[]>([]);
+  const [categoryDetailsLoading, setCategoryDetailsLoading] = useState(false);
+  const [categoryDetailsError, setCategoryDetailsError] = useState("");
 
   useEffect(() => {
     setMonth(monthStart());
@@ -64,6 +105,30 @@ export default function ReportsPage() {
     load();
     return () => { cancelled = true; };
   }, [month, router, refreshKey, trendMonths]);
+
+  useEffect(() => {
+    setExpandedCategory(null);
+    setCategoryTransactions([]);
+    setCategoryDetailsError("");
+  }, [month]);
+
+  async function toggleCategoryDetails(category: string) {
+    if (expandedCategory === category) {
+      setExpandedCategory(null);
+      return;
+    }
+    setExpandedCategory(category);
+    setCategoryDetailsError("");
+    setCategoryDetailsLoading(true);
+    try {
+      const transactions = await getTransactions(month, "expense");
+      setCategoryTransactions(transactions);
+    } catch (err) {
+      setCategoryDetailsError(err instanceof Error ? err.message : "Не удалось загрузить операции.");
+    } finally {
+      setCategoryDetailsLoading(false);
+    }
+  }
 
   function logout() {
     sessionStorage.removeItem("ai_cfo_access_token");
@@ -125,9 +190,48 @@ export default function ReportsPage() {
                 {categories.map((item) => {
                   const amount = Number(item.amount);
                   const percent = totalExpenses > 0 ? amount / totalExpenses * 100 : 0;
+                  const isExpanded = expandedCategory === item.category;
+                  const details = isExpanded ? categoryDetailsFor(categoryTransactions, item.category) : [];
                   return <div key={item.category}>
-                    <div className="mb-2 flex items-center justify-between gap-3 text-sm"><span className="font-medium text-slate-200">{item.category}</span><span className="whitespace-nowrap text-slate-400">{formatMoney(amount, currency)} <span className="text-slate-600">({percent.toFixed(1)}%)</span></span></div>
+                    <button
+                      type="button"
+                      onClick={() => toggleCategoryDetails(item.category)}
+                      aria-expanded={isExpanded}
+                      className="mb-2 flex w-full items-center justify-between gap-3 rounded-lg text-left text-sm hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400/60"
+                    >
+                      <span className="flex items-center gap-2 font-medium text-slate-200">
+                        <span className={`text-xs text-slate-500 transition-transform ${isExpanded ? "rotate-90" : ""}`}>▶</span>
+                        {item.category}
+                      </span>
+                      <span className="whitespace-nowrap text-slate-400">{formatMoney(amount, currency)} <span className="text-slate-600">({percent.toFixed(1)}%)</span></span>
+                    </button>
                     <div className="h-2.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.min(amount / maxCategory * 100, 100)}%` }} /></div>
+                    {isExpanded && (
+                      <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                        {categoryDetailsLoading ? (
+                          <p className="py-3 text-center text-xs text-slate-500">Загружаем операции...</p>
+                        ) : categoryDetailsError ? (
+                          <p role="alert" className="py-3 text-xs text-rose-300">{categoryDetailsError}</p>
+                        ) : details.length === 0 ? (
+                          <p className="py-3 text-xs text-slate-500">Операций с деталями в этой категории не найдено.</p>
+                        ) : (
+                          <div className="divide-y divide-slate-800">
+                            {details.map((entry, index) => (
+                              <div key={`${entry.transaction.id}-${index}`} className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-1 last:pb-1">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-slate-200">{entry.transaction.description || entry.description}</p>
+                                  {entry.transaction.description && entry.description !== entry.transaction.description && (
+                                    <p className="mt-1 break-words text-xs text-slate-400">{entry.description}</p>
+                                  )}
+                                  <p className="mt-1 text-xs text-slate-500">{formatReportDate(entry.transaction.transaction_date)}</p>
+                                </div>
+                                <span className="whitespace-nowrap text-sm font-medium text-slate-200">{formatMoney(entry.amount, currency)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>;
                 })}
               </div>}
