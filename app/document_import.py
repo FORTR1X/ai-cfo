@@ -382,22 +382,7 @@ def confirm_transaction_import(
                     """, (item.attach_to_transaction_id,))
                     if cur.fetchone()[0]:
                         raise HTTPException(status_code=409, detail="У этой операции уже есть товарная детализация.")
-                    cur.execute("""
-                        INSERT INTO public.transaction_items
-                            (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    """, (
-                        item.attach_to_transaction_id, current_user["sub"],
-                        item.items[0].name.strip()[:160],
-                        (item.items[0].normalized_name or item.items[0].name.casefold()).strip()[:160],
-                        item.items[0].category.strip()[:100], item.items[0].quantity,
-                        item.items[0].unit_price or (
-                            (item.items[0].amount / item.items[0].quantity).quantize(Decimal("0.01"))
-                            if item.items[0].quantity else None
-                        ),
-                        item.items[0].amount,
-                    ))
-                    for entry in item.items[1:]:
+                    for entry in item.items:
                         unit_price = entry.unit_price
                         if unit_price is None and entry.quantity:
                             unit_price = (entry.amount / entry.quantity).quantize(Decimal("0.01"))
