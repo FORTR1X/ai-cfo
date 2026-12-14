@@ -256,8 +256,8 @@ export default function TransactionsPage() {
       description: transaction.description || "",
       transaction_date: transaction.transaction_date,
     });
-    setItems((transaction.items ?? []).map(({ name, normalized_name, category, quantity, unit_price, amount }) => ({
-      name, normalized_name, category, quantity: quantity == null ? null : Number(quantity),
+    setItems((transaction.items ?? []).map(({ name, normalized_name, category, unit, quantity, unit_price, amount }) => ({
+      name, normalized_name, category, unit, quantity: quantity == null ? null : Number(quantity),
       unit_price: unit_price == null ? null : Number(unit_price), amount: Number(amount),
     })));
     setShowForm(true);
