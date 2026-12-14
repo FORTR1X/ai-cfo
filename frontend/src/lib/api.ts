@@ -32,6 +32,8 @@ export type PurchaseTrends = {
   from_month: string;
   to_month: string;
   months: number;
+  comparison_period: "month_to_date" | "full_month";
+  comparison_through_day: number | null;
   total_expenses: number | string;
   itemized_amount: number | string;
   unallocated_amount: number | string;
