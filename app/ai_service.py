@@ -26,7 +26,11 @@ def get_ai_client() -> OpenAI:
     )
 
 
-def ask_ai(question: str, system_prompt: str | None = None) -> str:
+def ask_ai(
+    question: str,
+    system_prompt: str | None = None,
+    conversation_history: list[dict[str, str]] | None = None,
+) -> str:
     """Отправляет запрос выбранной AI-модели и возвращает ответ."""
 
     model = os.getenv("RUSAPIX_MODEL")
@@ -41,6 +45,13 @@ def ask_ai(question: str, system_prompt: str | None = None) -> str:
             "role": "system",
             "content": system_prompt,
         })
+
+    for message in conversation_history or []:
+        if message.get("role") in ("user", "assistant") and message.get("content"):
+            messages.append({
+                "role": message["role"],
+                "content": message["content"],
+            })
 
     messages.append({
         "role": "user",
