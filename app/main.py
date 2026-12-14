@@ -500,6 +500,60 @@ def get_budgets_status(
 
 
 # -------------------------
+# AI CONVERSATION HISTORY
+# -------------------------
+
+@app.get("/ai/financial-review/history")
+def get_ai_financial_review_history(
+    month: date = Query(..., description="Любая дата нужного месяца"),
+    current_user: dict = Depends(get_current_user),
+):
+    """Возвращает историю диалога текущего пользователя за выбранный месяц."""
+    month_start = normalize_month(month)
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, role, content, created_at
+                FROM public.ai_messages
+                WHERE user_id = %s AND conversation_month = %s
+                ORDER BY created_at DESC, id DESC
+                LIMIT 200
+            """, (current_user["sub"], month_start))
+            rows = cur.fetchall()
+
+    return {
+        "messages": [
+            {
+                "id": str(row[0]),
+                "role": row[1],
+                "content": row[2],
+                "created_at": row[3],
+            }
+            for row in reversed(rows)
+        ]
+    }
+
+
+@app.delete("/ai/financial-review/history")
+def clear_ai_financial_review_history(
+    month: date = Query(..., description="Любая дата нужного месяца"),
+    current_user: dict = Depends(get_current_user),
+):
+    """Удаляет историю диалога пользователя только за выбранный месяц."""
+    month_start = normalize_month(month)
+
+    with get_connection(current_user) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                DELETE FROM public.ai_messages
+                WHERE user_id = %s AND conversation_month = %s
+            """, (current_user["sub"], month_start))
+
+    return {"status": "success"}
+
+
+# -------------------------
 # AI CHAT
 # -------------------------
 
@@ -553,13 +607,31 @@ def ai_financial_review(
             ensure_ascii=False,
         )
 
+        with get_connection(current_user) as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT role, content
+                    FROM public.ai_messages
+                    WHERE user_id = %s AND conversation_month = %s
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT 20
+                """, (current_user["sub"], normalize_month(request.month)))
+                previous_rows = cur.fetchall()
+
+        conversation_history = [
+            {"role": row[0], "content": row[1]}
+            for row in reversed(previous_rows)
+        ]
+
         answer = ask_ai(
             question=(
-                "Финансовые данные пользователя в формате JSON:\n"
+                "Актуальные финансовые данные пользователя за выбранный месяц "
+                "в формате JSON:\n"
                 f"{context_json}\n\n"
-                "Вопрос пользователя:\n"
+                "Новый вопрос пользователя:\n"
                 f"{request.message}"
             ),
+            conversation_history=conversation_history,
 
             system_prompt=(
                 "Ты — AI CFO, персональный финансовый директор пользователя. "
@@ -615,9 +687,34 @@ def ai_financial_review(
             ),
         )
 
+        month_start = normalize_month(request.month)
+        with get_connection(current_user) as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO public.ai_messages
+                        (user_id, conversation_month, role, content)
+                    VALUES
+                        (%s, %s, 'user', %s),
+                        (%s, %s, 'assistant', %s)
+                    RETURNING id, role, content, created_at
+                """, (
+                    current_user["sub"], month_start, request.message,
+                    current_user["sub"], month_start, answer,
+                ))
+                saved_messages = cur.fetchall()
+
         return {
             "month": financial_context["month"],
             "answer": answer,
+            "messages": [
+                {
+                    "id": str(row[0]),
+                    "role": row[1],
+                    "content": row[2],
+                    "created_at": row[3],
+                }
+                for row in saved_messages
+            ],
         }
 
     except (OpenAIError, RuntimeError):
