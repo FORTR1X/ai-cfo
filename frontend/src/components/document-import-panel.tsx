@@ -539,7 +539,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
                         </div>
                         <button
                           type="button"
-                          onClick={() => updateCandidate(index, { items: [...item.items, { name: "", normalized_name: "", category: item.category || "Продукты питания", quantity: null, unit_price: null, amount: 0 }] })}
+                          onClick={() => updateCandidate(index, { items: [...item.items, { name: "", normalized_name: "", category: item.category || "Продукты", quantity: null, unit_price: null, amount: 0 }] })}
                           className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
                         >
                           + Добавить товар
