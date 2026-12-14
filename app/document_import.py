@@ -448,8 +448,8 @@ def confirm_transaction_import(
                     )
                     cur.execute("""
                         INSERT INTO public.transaction_items
-                            (transaction_id, user_id, name, normalized_name, category, quantity, unit_price, amount)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            (transaction_id, user_id, name, normalized_name, category, unit, quantity, unit_price, amount)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """, (
                         transaction_id, current_user["sub"], name[:160], normalized_name[:160],
                         entry.category.strip()[:100], entry.unit.strip()[:20] if entry.unit and entry.unit.strip() else None, entry.quantity, unit_price, entry.amount,
