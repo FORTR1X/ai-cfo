@@ -206,7 +206,7 @@ export default function ReportsPage() {
                               <td className="py-3 pr-4 text-right whitespace-nowrap">{formatMoney(product.total_amount, currency)}</td>
                               <td className="py-3 pr-4 text-right text-slate-400">{product.purchase_count}</td>
                               <td className="py-3 pr-4 text-right text-slate-400">{Number(product.total_quantity) > 0 ? Number(product.total_quantity).toLocaleString("ru-RU") : "—"}</td>
-                              <td className="py-3 pr-4 text-right text-slate-400 whitespace-nowrap">{product.average_unit_price == null ? "—" : formatMoney(product.average_unit_price, currency)}</td>
+                              <td className="py-3 pr-4 text-right text-slate-400 whitespace-nowrap">{product.unit == null || product.average_unit_price == null ? "—" : formatMoney(product.average_unit_price, currency)}</td>
                               <td className="py-3 text-right whitespace-nowrap">
                                 {percent == null ? <span className="text-slate-500">Нет базы для сравнения</span> : (
                                   <span className={change > 0 ? "text-rose-300" : change < 0 ? "text-emerald-300" : "text-slate-400"}>
