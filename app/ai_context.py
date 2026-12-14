@@ -94,7 +94,23 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                     ), 0),
                     COUNT(DISTINCT t.id) FILTER (
                         WHERE t.transaction_date >= %s AND t.transaction_date < %s
-                    )
+                    ),
+                    SUM(i.quantity) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ),
+                    SUM(i.quantity) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ),
+                    SUM(i.amount) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ) / NULLIF(SUM(i.quantity) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ), 0),
+                    SUM(i.amount) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ) / NULLIF(SUM(i.quantity) FILTER (
+                        WHERE t.transaction_date >= %s AND t.transaction_date < %s
+                    ), 0)
                 FROM public.transaction_items i
                 JOIN public.transactions t ON t.id = i.transaction_id
                 WHERE t.type = 'expense'
@@ -107,7 +123,12 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                 month_start, month_end,
                 previous_month_start, month_start,
                 month_start, month_end,
-                previous_month_start, month_end,
+                month_start, month_end,
+                previous_month_start, month_start,
+                month_start, month_end,
+                month_start, month_end,
+                previous_month_start, month_start,
+                previous_month_start, month_start,
             ))
             product_rows = cur.fetchall()
 
@@ -137,7 +158,8 @@ def get_financial_context(current_user: dict, month: date) -> dict:
     }
 
     product_trends = []
-    for normalized_name, display_name, category, current_amount, previous_amount, purchase_count in product_rows:
+    for (normalized_name, display_name, category, current_amount, previous_amount, purchase_count,
+         current_quantity, previous_quantity, current_unit_price, previous_unit_price) in product_rows:
         current_amount = Decimal(current_amount)
         previous_amount = Decimal(previous_amount)
         delta = current_amount - previous_amount
@@ -153,6 +175,10 @@ def get_financial_context(current_user: dict, month: date) -> dict:
                 if previous_amount > 0 else None
             ),
             "purchase_count_current_month": int(purchase_count or 0),
+            "current_quantity": str(current_quantity) if current_quantity is not None else None,
+            "previous_quantity": str(previous_quantity) if previous_quantity is not None else None,
+            "current_average_unit_price": str(current_unit_price) if current_unit_price is not None else None,
+            "previous_average_unit_price": str(previous_unit_price) if previous_unit_price is not None else None,
         })
 
     total_expenses_with_items = Decimal(itemization_totals[0])
