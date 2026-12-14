@@ -16,6 +16,7 @@ export type PurchaseTrendProduct = {
   normalized_name: string;
   name: string;
   category: string;
+  unit: string | null;
   total_amount: number | string;
   purchase_count: number;
   total_quantity: number | string;
@@ -114,6 +115,7 @@ export type TransactionItemInput = {
   name: string;
   normalized_name?: string | null;
   category: string;
+  unit?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
   amount: number;
