@@ -276,7 +276,7 @@ export default function DocumentImportPanel({ currency, onImported }: Props) {
               type="button"
               onClick={handleConfirm}
               disabled={saving || selectedCount === 0}
-              className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+              className="ml-auto min-h-11 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
             >
               {saving ? "Сохраняю..." : "Добавить отмеченные операции"}
             </button>
