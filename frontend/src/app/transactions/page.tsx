@@ -10,6 +10,7 @@ import {
   deleteTransaction,
   Transaction,
   TransactionInput,
+  TransactionItemInput,
 } from "@/lib/api";
 import { formatMoney, useCurrency, CURRENCIES } from "@/lib/currency";
 
@@ -195,6 +196,7 @@ export default function TransactionsPage() {
   const [month, setMonth] = useState("");
   const [filterType, setFilterType] = useState("");
   const [form, setForm] = useState<TransactionInput>(emptyForm());
+  const [items, setItems] = useState<TransactionItemInput[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -240,6 +242,7 @@ export default function TransactionsPage() {
   const openNewForm = () => {
     setEditingId(null);
     setForm(emptyForm(today()));
+    setItems([]);
     setShowForm(true);
     setError("");
   };
@@ -253,6 +256,10 @@ export default function TransactionsPage() {
       description: transaction.description || "",
       transaction_date: transaction.transaction_date,
     });
+    setItems((transaction.items ?? []).map(({ name, normalized_name, category, quantity, unit_price, amount }) => ({
+      name, normalized_name, category, quantity: quantity == null ? null : Number(quantity),
+      unit_price: unit_price == null ? null : Number(unit_price), amount: Number(amount),
+    })));
     setShowForm(true);
     setError("");
   };
@@ -263,6 +270,16 @@ export default function TransactionsPage() {
       setError("Укажи категорию, дату и сумму больше нуля.");
       return;
     }
+    const validItems = items.filter((item) => item.name.trim() || item.category.trim() || item.amount > 0);
+    if (validItems.some((item) => !item.name.trim() || !item.category.trim() || !Number.isFinite(item.amount) || item.amount <= 0)) {
+      setError("Заполни название, категорию и сумму каждой добавленной товарной позиции.");
+      return;
+    }
+    const allocated = validItems.reduce((sum, item) => sum + item.amount, 0);
+    if (allocated > form.amount + 0.000001) {
+      setError("Сумма товарных позиций превышает общую сумму операции.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -270,6 +287,7 @@ export default function TransactionsPage() {
         ...form,
         category: form.category.trim(),
         description: form.description.trim(),
+        items: form.type === "expense" ? validItems : [],
       };
       if (editingId) await updateTransaction(editingId, payload);
       else await createTransaction(payload);
@@ -277,6 +295,7 @@ export default function TransactionsPage() {
       setShowForm(false);
       setEditingId(null);
       setForm(emptyForm(today()));
+      setItems([]);
       await loadTransactions();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Не удалось сохранить операцию.";
@@ -466,6 +485,60 @@ export default function TransactionsPage() {
                 <input maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white" placeholder="Необязательно" />
               </label>
 
+              {form.type === "expense" && (
+                <div className="sm:col-span-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium text-slate-200">Детализация покупки (необязательно)</p>
+                      <p className="mt-1 text-xs text-slate-500">Добавь товары, если хочешь анализировать расходы подробнее.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setItems((current) => [...current, {
+                        name: "", normalized_name: "", category: form.category.trim() || "Продукты питания",
+                        quantity: null, unit_price: null, amount: 0,
+                      }])}
+                      className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                    >
+                      + Добавить товар
+                    </button>
+                  </div>
+                  {items.length > 0 && (
+                    <div className="mt-4 space-y-3">
+                      {items.map((item, index) => (
+                        <div key={index} className="grid gap-2 rounded-lg border border-slate-800 p-3 sm:grid-cols-2 lg:grid-cols-5">
+                          <label className="text-xs text-slate-400 lg:col-span-2">
+                            Товар
+                            <input value={item.name} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, name: e.target.value, normalized_name: e.target.value.trim().toLocaleLowerCase("ru-RU") } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Например, молоко" />
+                          </label>
+                          <label className="text-xs text-slate-400">
+                            Категория
+                            <input value={item.category} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, category: e.target.value } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Продукты питания" />
+                          </label>
+                          <label className="text-xs text-slate-400">
+                            Количество
+                            <input type="number" min="0.001" step="0.001" value={item.quantity ?? ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, quantity: e.target.value ? Number(e.target.value) : null } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" placeholder="Необязательно" />
+                          </label>
+                          <div className="flex items-end gap-2">
+                            <label className="min-w-0 flex-1 text-xs text-slate-400">
+                              Сумма
+                              <input type="number" min="0.01" step="0.01" value={item.amount || ""} onChange={(e) => setItems((current) => current.map((entry, i) => i === index ? { ...entry, amount: Number(e.target.value) || 0 } : entry))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm text-white" />
+                            </label>
+                            <button type="button" onClick={() => setItems((current) => current.filter((_, i) => i !== index))} className="mb-0.5 rounded-lg border border-rose-900/70 px-3 py-2.5 text-xs text-rose-300 hover:bg-rose-950/40" aria-label="Удалить товар">×</button>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="flex flex-wrap justify-between gap-2 border-t border-slate-800 pt-3 text-sm">
+                        <span className="text-slate-400">Распределено: {formatMoney(allocated, currency)}</span>
+                        <span className={allocated > form.amount ? "text-rose-300" : "text-slate-300"}>
+                          Не распределено: {formatMoney(Math.max(0, form.amount - allocated), currency)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-3 sm:col-span-2">
                 <button type="submit" disabled={saving} className="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50">
                   {saving ? "Сохраняю..." : "Сохранить"}
@@ -499,6 +572,18 @@ export default function TransactionsPage() {
                       <p className="truncate font-medium">{transaction.category}</p>
                       <p className="mt-1 truncate text-sm text-slate-400">{transaction.description || "Без описания"}</p>
                       <p className="mt-1 text-xs text-slate-500">{new Date(`${transaction.transaction_date}T00:00:00`).toLocaleDateString("ru-RU")}</p>
+                      {transaction.items?.length > 0 && (
+                        <details className="mt-2 text-xs">
+                          <summary className="cursor-pointer text-emerald-300">Товаров: {transaction.items.length} · Не распределено: {formatMoney(transaction.unallocated_amount ?? 0, currency)}</summary>
+                          <div className="mt-2 space-y-1 border-l border-slate-700 pl-3">
+                            {transaction.items.map((item) => (
+                              <div key={item.id} className="flex justify-between gap-4 text-slate-400">
+                                <span>{item.name} · {item.category}</span><span className="whitespace-nowrap">{formatMoney(item.amount, currency)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </details>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
