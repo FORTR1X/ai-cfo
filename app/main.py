@@ -607,7 +607,7 @@ def purchase_trends(
                     SUM(i.amount),
                     COUNT(DISTINCT t.id),
                     SUM(i.quantity),
-                    AVG(i.unit_price)
+                    SUM(i.amount) FILTER (WHERE i.quantity IS NOT NULL) / NULLIF(SUM(i.quantity), 0)
                 FROM public.transaction_items i
                 JOIN public.transactions t ON t.id = i.transaction_id
                 WHERE t.type = 'expense'
@@ -647,15 +647,26 @@ def purchase_trends(
             "purchase_count": 0,
             "total_quantity": Decimal("0"),
             "average_unit_price": None,
+            "price_value_total": Decimal("0"),
+            "price_quantity_total": Decimal("0"),
             "monthly": {},
         })
         product["total_amount"] += Decimal(amount)
         product["purchase_count"] += int(purchase_count)
         if quantity is not None:
             product["total_quantity"] += Decimal(quantity)
-        if avg_price is not None:
-            product["average_unit_price"] = Decimal(avg_price)
+        if avg_price is not None and quantity is not None:
+            product["price_value_total"] += Decimal(avg_price) * Decimal(quantity)
+            product["price_quantity_total"] += Decimal(quantity)
         product["monthly"][month_value.isoformat()] = Decimal(amount)
+
+    for product in product_map.values():
+        if product["price_quantity_total"] > 0:
+            product["average_unit_price"] = (
+                product["price_value_total"] / product["price_quantity_total"]
+            ).quantize(Decimal("0.01"))
+        del product["price_value_total"]
+        del product["price_quantity_total"]
 
     previous_index = current_month.year * 12 + current_month.month - 2
     previous_month = date(previous_index // 12, previous_index % 12 + 1, 1)
