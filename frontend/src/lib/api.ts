@@ -84,6 +84,17 @@ export async function getBudgetsStatus(
 }
 
 
+export type TransactionItemInput = {
+  name: string;
+  normalized_name?: string | null;
+  category: string;
+  quantity?: number | null;
+  unit_price?: number | null;
+  amount: number;
+};
+
+export type TransactionItem = TransactionItemInput & { id: string };
+
 export type Transaction = {
   id: string;
   type: "income" | "expense";
@@ -91,6 +102,8 @@ export type Transaction = {
   category: string;
   description: string;
   transaction_date: string;
+  items: TransactionItem[];
+  unallocated_amount: number | string;
 };
 
 export type TransactionInput = {
@@ -99,6 +112,7 @@ export type TransactionInput = {
   category: string;
   description: string;
   transaction_date: string;
+  items?: TransactionItemInput[];
 };
 
 export async function getTransactions(
